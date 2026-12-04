@@ -157,7 +157,7 @@
     footer { text-align: center; color: var(--text-dim); font-size: 0.78rem; margin-top: 22px; line-height: 1.7; }
     footer a { color: var(--plan-glow); text-decoration: none; }
     @media (max-width: 980px) { .stage-grid { grid-template-columns: 1fr; } .inspector { max-height: none; } .corridor-track { grid-template-columns: repeat(2, minmax(0, 1fr)); } .map-hint { display: none; } }
-    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .canvas-box { aspect-ratio: 4 / 3.6; min-height: 360px; } .map-hint { display: none; } .corridor-track { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) { .map-hud-top { top: 8px; left: 8px; right: 8px; gap: 6px; } .view-badge { font-size: 0.76rem; padding: 5px 9px; gap: 6px; border-radius: 10px; } .view-badge .sub-tag { font-size: 0.66rem; } .hud-btn { font-size: 0.74rem; padding: 5px 9px; } .map-hud-bottom { bottom: 6px; left: 8px; right: 8px; } .map-legend { font-size: 0.64rem; gap: 7px; padding: 4px 8px; } .kpi-grid { grid-template-columns: repeat(2, 1fr); } .canvas-box { aspect-ratio: 1 / 1.22; min-height: 420px; } .map-hint { display: none; } .corridor-track { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -266,50 +266,229 @@
     </div>
     <div class="table-wrap"><table><thead><tr><th>區域</th><th>廠區名稱</th><th>類別</th><th>主力製程節點</th><th>狀態（依時間軸）</th><th>動工／啟用</th><th>預定完工／量產時間</th></tr></thead><tbody id="fabTableBody"></tbody></table></div>
   </section>
-  <footer><div>資料來源：台積電公開法說會（含 2026 Q3）、公開科學園區建廠進度與專案財經紀錄｜<strong>護國群山戰情室</strong></div></footer>
+  <footer><div>資料來源：台積電公開法說會（含 2026 Q3）、公開科學園區建廠進度與專案財經紀錄｜<strong>護國群山戰情室</strong></div><div>地圖：Natural Earth 公有領域資料，等距圓柱投影並依各圖中心緯度做 cos(緯度) 等比例校正（東西與南北同一公里尺度）；廠區座標為園區概略位置。</div></footer>
 </div>
 <script src="tsmc_fabs_data.js"></script>
+<script src="tsmc_geodata.js"></script>
 <script>
 (() => {
   "use strict";
   const FABS = window.TSMC_FABS || [];
   const REGIONS = window.TSMC_REGIONS || [];
   const EVENTS = window.TSMC_TIMELINE_EVENTS || {};
-  const state = { view: "global", statusFilter: "all", catFilter: "all", searchQuery: "", simYear: 2026.0, isPlaying: false, selectedFabId: "tw-f20", hoveredId: null, viewBlend: 1, ripples: [], prevStatuses: {}, hitTargets: [] };
+  const state = { view: "global", statusFilter: "all", catFilter: "all", searchQuery: "", simYear: 2026.0, isPlaying: false, selectedFabId: "tw-f20", hoveredId: null, viewBlend: 1, ripples: [], prevStatuses: {}, hitTargets: [], fabScreen: {}, regionScreen: {} };
   function getFabStatusAtYear(fab, year) { if (Math.abs(year - 2026) < 0.06) return fab.status2026; if (year >= fab.prodYear) return "operating"; if (year >= fab.buildYear) return "construction"; return "planned"; }
   function statusMeta(st) { if (st === "operating") return { text: "實際運作中", short: "運作中", cls: "op", color: "#34d399" }; if (st === "construction") return { text: "動工建設中", short: "動工中", cls: "con", color: "#fbbf24" }; return { text: "規劃評估中", short: "規劃中", cls: "plan", color: "#38bdf8" }; }
   function regionById(id) { return REGIONS.find(r => r.id === id) || REGIONS[0]; }
   FABS.forEach(f => { state.prevStatuses[f.id] = getFabStatusAtYear(f, state.simYear); });
-  function projLon(lon) {
-    const L = lon < -20 ? lon + 360 : lon;
-    const pts = [[-15,0.04],[14,0.165],[60,0.29],[105,0.405],[118,0.465],[121,0.528],[131,0.618],[146,0.675],[235,0.775],[248,0.842],[285,0.955]];
-    if (L <= pts[0][0]) return pts[0][1];
-    for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; if (L <= x1) return y0 + ((L - x0) / (x1 - x0)) * (y1 - y0); }
-    return pts[pts.length - 1][1];
-  }
-  function projLat(lat) { const c = Math.max(-42, Math.min(72, lat)); return 0.75 - (c / 72) * 0.61; }
-  const WORLD_POLYS = [
-    [[-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[11,57],[19,55],[24,60],[30,60],[38,56],[40,46],[29,41],[24,38],[18,40],[15,38],[12,42],[7,44],[3,42],[-5,36]],
-    [[-6,50],[-5,55],[-2,58],[1,53],[1,51]],
-    [[5,60],[12,66],[20,70],[29,70],[28,62],[20,60],[15,56],[10,58]],
-    [[-16,15],[-10,32],[0,36],[11,37],[25,32],[33,31],[43,12],[50,11],[41,-4],[35,-24],[18,-34],[12,-15],[9,4],[-8,5],[-17,14]],
-    [[38,46],[42,56],[58,66],[90,71],[125,71],[158,66],[168,61],[145,54],[140,44],[131,42],[129,35],[126,38],[122,40],[120,35],[122,31],[120,25],[114,22],[108,21],[109,12],[103,2],[100,14],[95,17],[88,22],[80,8],[72,21],[66,25],[57,26],[48,30],[36,36],[30,41]],
-    [[130.0,31.2],[131.8,32.6],[131.2,34.0],[129.6,33.0]],
-    [[131.5,34.2],[135.5,34.5],[139.8,35.4],[141.5,38.2],[141.0,41.2],[139.8,40.0],[137.0,37.0],[133.2,35.6]],
-    [[140.2,41.6],[145.2,43.3],[144.0,45.2],[141.2,44.0]],
-    [[120.2,22.0],[121.4,22.4],[122.0,25.1],[121.3,25.3],[120.1,23.6]],
-    [[120,18],[123,14],[126,7],[122,7],[120,14]],
-    [[114,-22],[129,-12],[142,-11],[153,-26],[148,-38],[136,-35],[115,-34]],
-    [[-166,64],[-140,69],[-110,68],[-82,62],[-62,52],[-66,44],[-75,38],[-81,25],[-83,29],[-97,26],[-97,18],[-105,20],[-117,32],[-124,42],[-124,49],[-135,57],[-152,60]],
-    [[-80,9],[-62,10],[-49,0],[-35,-8],[-44,-22],[-58,-36],[-72,-36],[-80,-5]]
-  ];
-  const TAIWAN_POLY = [[0.575,0.082],[0.628,0.095],[0.662,0.128],[0.642,0.175],[0.635,0.232],[0.625,0.305],[0.608,0.388],[0.592,0.485],[0.572,0.585],[0.542,0.678],[0.506,0.768],[0.492,0.858],[0.478,0.932],[0.452,0.922],[0.436,0.855],[0.398,0.808],[0.358,0.772],[0.338,0.715],[0.324,0.655],[0.320,0.592],[0.332,0.532],[0.348,0.468],[0.376,0.405],[0.412,0.342],[0.448,0.285],[0.486,0.228],[0.525,0.162],[0.556,0.112]];
-  const TAIWAN_RIDGE = [[0.610,0.165],[0.585,0.265],[0.556,0.380],[0.532,0.500],[0.505,0.625],[0.478,0.745],[0.468,0.845]];
   const canvas = document.getElementById("fabCanvas");
   const ctx = canvas.getContext("2d");
   let CW = 960, CH = 600, DPR = 1;
   function resizeCanvas() { const r = canvas.parentElement.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2); CW = Math.max(320, Math.round(r.width)); CH = Math.max(320, Math.round(r.height)); canvas.width = Math.round(CW * DPR); canvas.height = Math.round(CH * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
-  resizeCanvas(); window.addEventListener("resize", resizeCanvas);
+  resizeCanvas(); window.addEventListener("resize", () => { resizeCanvas(); if (typeof updateHudText === "function") { updateHudText(state.view); refreshHudInsets(); } });
+  // ===== V2 真實地理：等距圓柱投影＋cos(緯度) 等比例（東西 1 公里＝南北 1 公里） =====
+  const GEO = window.TSMC_GEODATA || {};
+  const FONT = getComputedStyle(document.body).fontFamily;
+  const PI2 = Math.PI * 2;
+  const EAST_ASIA_VIEWS = { taiwan: 1, japan: 1, china: 1 };
+  const VIEW_CFG = {
+    global:  { bbox: [-15, -40, 300, 74], phi0: 30, cards: "none" },
+    taiwan:  { bbox: [119.95, 21.85, 122.05, 25.35], cards: "both" },
+    usa:     { bbox: [-125.2, 24.3, -66.8, 49.5], cards: "left" },
+    japan:   { bbox: [128.95, 30.95, 132.15, 34.05], cards: "left" },
+    germany: { bbox: [5.7, 47.15, 15.2, 55.05], cards: "right" },
+    china:   { bbox: [114.3, 26.6, 123.0, 35.4], cards: "right" }
+  };
+  const REGION_HUB = { taiwan: [120.95, 23.75], usa: [-112.12, 33.78], japan: [130.79, 32.88], germany: [13.778, 51.132], china: [119.94, 31.59] };
+  const MAP_LABELS = {
+    global: [[175, 12, "太平洋", 15], [-140, 18, "太平洋", 13], [78, -22, "印度洋", 14], [100, 60, "歐亞大陸", 13], [20, 5, "非洲", 12], [-100, 55, "北美洲", 12], [135, -25, "澳洲", 11]],
+    taiwan: [[119.6, 24.35, "台灣海峽", 12], [121.8, 22.4, "太平洋", 12], [120.25, 21.95, "巴士海峽", 10.5], [119.58, 23.38, "澎湖", 10], [121.08, 23.55, "中央山脈", 10], [119.2, 25.6, "福建", 11]],
+    usa: [[-121, 28.5, "太平洋", 13], [-104, 27.5, "墨西哥", 12], [-98, 51, "加拿大", 12], [-111.6, 35.5, "亞利桑那州", 11], [-120.4, 47.6, "華盛頓州", 11], [-71, 33, "大西洋", 13], [-90, 25.8, "墨西哥灣", 11]],
+    japan: [[131.4, 32.25, "九州", 14], [129.35, 31.6, "東海", 12], [131.85, 31.15, "太平洋", 12], [130.28, 33.02, "有明海", 9.5], [131.1, 32.98, "▲ 阿蘇山", 9.5], [133.1, 33.75, "四國", 12], [129.4, 33.95, "對馬海峽", 10]],
+    germany: [[10.0, 50.9, "德國", 15], [13.1, 50.7, "薩克森邦", 10.5], [6.9, 54.45, "北海", 12], [12.7, 54.95, "波羅的海", 11], [16.4, 52.3, "波蘭", 12], [14.6, 49.85, "捷克", 12], [6.4, 48.5, "法國", 12], [13.6, 47.55, "奧地利", 11], [5.7, 52.3, "荷蘭", 10]],
+    china: [[119.4, 33.35, "江蘇", 12], [119.9, 29.3, "浙江", 12], [117.0, 32.4, "安徽", 12], [122.4, 28.7, "東海", 13], [122.6, 34.2, "黃海", 13], [116.6, 30.25, "長江", 10], [120.25, 31.2, "太湖", 9.5], [118.1, 27.1, "福建", 11], [116.1, 28.2, "江西", 11]]
+  };
+  const MAP_CITIES = {
+    taiwan: [[121.52, 25.04, "台北"], [120.68, 24.15, "台中"]],
+    usa: [[-77.04, 38.9, "華盛頓特區"], [-87.63, 41.88, "芝加哥"], [-118.24, 34.05, "洛杉磯"]],
+    japan: [[130.40, 33.59, "福岡"], [130.56, 31.6, "鹿兒島"]],
+    germany: [[13.40, 52.52, "柏林"], [11.58, 48.14, "慕尼黑"], [8.68, 50.11, "法蘭克福"]],
+    china: [[121.47, 31.23, "上海市區"], [120.15, 30.27, "杭州"]],
+    global: []
+  };
+
+  function makeProj(bbox, r, phi0) {
+    const [w, s, e, n] = bbox, lon0 = (w + e) / 2, lat0 = (s + n) / 2, phi = phi0 != null ? phi0 : lat0;
+    const c = Math.cos((phi * Math.PI) / 180), k = Math.min(r.w / ((e - w) * c), r.h / (n - s));
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const P = { k, c, lon0, lat0, cx, cy, phi };
+    P.nlon = lon => lon - 360 * Math.round((lon - lon0) / 360);
+    P.x = lon => cx + (P.nlon(lon) - lon0) * c * k;
+    P.y = lat => cy - (lat - lat0) * k;
+    P.pt = g => ({ x: P.x(g[0]), y: P.y(g[1]) });
+    P.lonAt = px => lon0 + (px - cx) / (c * k);
+    P.latAt = py => lat0 - (py - cy) / k;
+    return P;
+  }
+  let hudInsets = { top: 58, bot: 52 };
+  function refreshHudInsets() {
+    const cr = canvas.getBoundingClientRect(); let top = 0, botEdge = cr.height;
+    document.querySelectorAll(".map-hud-top .view-badge, .map-hud-top .hud-btn:not(.hidden)").forEach(el => { const r = el.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - cr.top); });
+    document.querySelectorAll(".map-hud-bottom .map-legend, .map-hud-bottom .map-hint").forEach(el => { const r = el.getBoundingClientRect(); if (r.height) botEdge = Math.min(botEdge, r.top - cr.top); });
+    hudInsets = { top: Math.round(Math.max(40, top) + 8), bot: Math.round(Math.max(30, cr.height - botEdge) + 8) };
+  }
+  let layoutCache = { key: "", L: null };
+  function computeLayout(view) {
+    const key = `${view}|${CW}|${CH}|${hudInsets.top}|${hudInsets.bot}`;
+    if (layoutCache.key === key) return layoutCache.L;
+    const cfg = VIEW_CFG[view] || VIEW_CFG.global, narrow = CW < 620, top = hudInsets.top, bot = hudInsets.bot, pad = narrow ? 6 : 10;
+    const gap = narrow ? 6 : 14;
+    let cardW = 0;
+    if (cfg.cards !== "none") cardW = narrow ? Math.round(view === "taiwan" ? Math.min(104, CW * 0.29) : Math.min(124, CW * 0.34)) : Math.round(Math.min(214, CW * 0.25));
+    let x0 = pad, x1 = CW - pad;
+    if (cfg.cards === "both" || cfg.cards === "left") x0 = pad + cardW + gap;
+    if (cfg.cards === "both" || cfg.cards === "right") x1 = CW - pad - cardW - gap;
+    const mapRect = { x: x0, y: top, w: Math.max(80, x1 - x0), h: Math.max(120, CH - top - bot) };
+    const L = { view, cfg, narrow, top, bot, pad, gap, cardW, mapRect, proj: makeProj(cfg.bbox, mapRect, cfg.phi0) };
+    layoutCache = { key, L };
+    return L;
+  }
+  function ringPath(g, P, ring) {
+    if (!ring || ring.length < 2) return;
+    if (ring._m == null) { let s = 0; for (const p of ring) s += p[0]; ring._m = s / ring.length; }
+    const sh = -360 * Math.round((ring._m - P.lon0) / 360), ck = P.c * P.k;
+    g.moveTo(P.cx + (ring[0][0] + sh - P.lon0) * ck, P.cy - (ring[0][1] - P.lat0) * P.k);
+    for (let i = 1; i < ring.length; i++) g.lineTo(P.cx + (ring[i][0] + sh - P.lon0) * ck, P.cy - (ring[i][1] - P.lat0) * P.k);
+  }
+  function fillRings(g, P, rings, fill, stroke, lw) {
+    if (!rings || !rings.length) return;
+    g.beginPath(); rings.forEach(r => { ringPath(g, P, r); g.closePath(); });
+    if (fill) { g.fillStyle = fill; g.fill("evenodd"); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 1; g.lineJoin = "round"; g.stroke(); }
+  }
+  function strokeLines(g, P, lines, stroke, lw, dash) {
+    if (!lines || !lines.length) return;
+    g.save(); g.beginPath(); lines.forEach(r => ringPath(g, P, r));
+    g.strokeStyle = stroke; g.lineWidth = lw || 1; g.lineJoin = "round"; g.lineCap = "round"; if (dash) g.setLineDash(dash); g.stroke(); g.restore();
+  }
+  function pointInRing(lon, lat, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  function fmtLon(lon) { let L = lon - 360 * Math.round(lon / 360); L = Math.round(L * 100) / 100; return L === 0 ? "0°" : L === 180 || L === -180 ? "180°" : L > 0 ? `${L}°E` : `${-L}°W`; }
+  function fmtLat(lat) { const v = Math.round(lat * 100) / 100; return v === 0 ? "赤道" : v > 0 ? `${v}°N` : `${-v}°S`; }
+  function graticuleStep(L) { const steps = [0.25, 0.5, 1, 2, 5, 10, 15, 30]; return steps.find(s => s * L.proj.k >= (L.narrow ? 54 : 70)) || 30; }
+  function drawGraticuleLabels(g, L) {
+    const P = L.proj, step = graticuleStep(L), lonA = P.lonAt(0), lonB = P.lonAt(CW), latA = P.latAt(CH), latB = P.latAt(0);
+    g.save(); g.font = `600 ${L.narrow ? 8.5 : 9.5}px ui-monospace, monospace`; g.fillStyle = "rgba(125,211,252,0.55)";
+    for (let lon = Math.ceil(lonA / step) * step; lon <= lonB; lon += step) { const x = P.cx + (lon - P.lon0) * P.c * P.k; if (x > 4 && x < CW - 30) g.fillText(fmtLon(lon), x + 3, L.top - 3); }
+    for (let lat = Math.ceil(latA / step) * step; lat <= latB; lat += step) { if (lat < -85 || lat > 85) continue; const y = P.y(lat); if (y > L.top + 8 && y < CH - L.bot - 4) g.fillText(fmtLat(lat), L.mapRect.x + 3, y - 3); }
+    g.restore();
+  }
+  function drawGraticule(g, L) {
+    const P = L.proj, step = graticuleStep(L);
+    const lonA = P.lonAt(0), lonB = P.lonAt(CW), latA = P.latAt(CH), latB = P.latAt(0);
+    g.save(); g.strokeStyle = "rgba(56,189,248,0.09)"; g.lineWidth = 1; g.setLineDash([2, 4]);
+    for (let lon = Math.ceil(lonA / step) * step; lon <= lonB; lon += step) {
+      const x = P.cx + (lon - P.lon0) * P.c * P.k; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, CH); g.stroke();
+    }
+    for (let lat = Math.ceil(latA / step) * step; lat <= latB; lat += step) {
+      if (lat < -85 || lat > 85) continue;
+      const y = P.y(lat); g.beginPath(); g.moveTo(0, y); g.lineTo(CW, y); g.stroke();
+    }
+    g.restore();
+  }
+  function drawScaleBar(g, L) {
+    const P = L.proj, kmPerPx = 111.32 / P.k, nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
+    const target = L.narrow ? 56 : 90, km = nice.reduce((best, v) => Math.abs(v / kmPerPx - target) < Math.abs(best / kmPerPx - target) ? v : best, nice[0]);
+    const len = km / kmPerPx, x1 = L.mapRect.x + L.mapRect.w - 10, x0 = x1 - len, y = L.mapRect.y + L.mapRect.h - 12;
+    const note = L.view === "global" ? `（北緯 ${P.phi}° 處）` : "";
+    g.save(); g.font = `700 ${L.narrow ? 9 : 10}px ${FONT}`;
+    const label = `${km.toLocaleString()} 公里${note}`, tw = g.measureText(label).width;
+    roundRect(g, Math.min(x0, x1 - tw) - 8, y - 22, Math.max(len, tw) + 16, 30, 7); g.fillStyle = "rgba(7,13,25,0.72)"; g.fill();
+    g.strokeStyle = "#e2e8f0"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x0, y - 4); g.lineTo(x0, y); g.lineTo(x1, y); g.lineTo(x1, y - 4); g.moveTo((x0 + x1) / 2, y); g.lineTo((x0 + x1) / 2, y - 3); g.stroke();
+    g.fillStyle = "#cbd5e1"; g.textAlign = "right"; g.fillText(label, x1, y - 9); g.restore();
+  }
+  function drawMapText(g, L) {
+    const P = L.proj;
+    g.save(); g.textAlign = "center"; g.textBaseline = "middle";
+    (MAP_LABELS[L.view] || []).forEach(([lon, lat, text, size]) => {
+      const x = P.x(lon), y = P.y(lat);
+      g.font = `800 ${(L.narrow ? 0.85 : 1) * size}px ${FONT}`; g.fillStyle = "rgba(148,163,184,0.42)"; g.fillText(text, x, y);
+    });
+    (MAP_CITIES[L.view] || []).forEach(([lon, lat, text]) => {
+      const x = P.x(lon), y = P.y(lat);
+      g.beginPath(); g.arc(x, y, 2, 0, PI2); g.fillStyle = "rgba(226,232,240,0.55)"; g.fill();
+      g.font = `600 ${L.narrow ? 8.5 : 9.5}px ${FONT}`; g.fillStyle = "rgba(203,213,225,0.55)"; g.textAlign = "left"; g.fillText(text, x + 4, y + 1); g.textAlign = "center";
+    });
+    g.restore();
+  }
+  function drawStaticMap(g, L) {
+    const P = L.proj, v = L.view;
+    const LAND = "#12233c", LAND_STROKE = "rgba(56,189,248,0.32)", WATER = "#081426", HI = "rgba(30,64,104,0.95)";
+    drawGraticule(g, L);
+    fillRings(g, P, GEO.worldRings, LAND, LAND_STROKE, 0.8);
+    if (EAST_ASIA_VIEWS[v]) fillRings(g, P, GEO.eaRings50m, LAND, LAND_STROKE, 0.9);
+    const siteFabs = FABS.filter(f => f.region === v && f.geo);
+    if (v === "japan" || v === "china") {
+      const hit = (GEO.eaRings50m || []).filter(r => siteFabs.some(f => pointInRing(f.geo[0], f.geo[1], r)));
+      fillRings(g, P, hit, HI, "rgba(125,211,252,0.7)", 1.4);
+    }
+    if (v === "taiwan" || v === "china") {
+      fillRings(g, P, [GEO.twFujian10m], v === "taiwan" ? LAND : null, v === "taiwan" ? LAND_STROKE : null, 0.9);
+      fillRings(g, P, GEO.twIslands10m, "#16304f", "rgba(125,211,252,0.55)", 0.9);
+    }
+    if (v === "taiwan" || v === "china" || v === "japan" || v === "global") {
+      g.save();
+      const tw = GEO.twMain10m, grad = g.createLinearGradient(P.x(120), P.y(25.3), P.x(122), P.y(21.9));
+      grad.addColorStop(0, v === "global" ? "rgba(52,211,153,0.75)" : "#16395c"); grad.addColorStop(1, v === "global" ? "rgba(52,211,153,0.6)" : "#11304d");
+      g.shadowColor = "rgba(56,189,248,0.45)"; g.shadowBlur = v === "taiwan" ? 22 : 8;
+      fillRings(g, P, [tw], grad, null); g.shadowBlur = 0;
+      fillRings(g, P, [tw], null, v === "global" ? "#fde047" : "rgba(125,211,252,0.85)", v === "taiwan" ? 2 : 1.2);
+      g.restore();
+    }
+    if (v === "taiwan") {
+      strokeLines(g, P, GEO.twMountains, "rgba(148,163,184,0.38)", 1.6, [4, 4]);
+      strokeLines(g, P, GEO.twRivers, "rgba(56,189,248,0.42)", 1.1);
+    }
+    if (v === "china") {
+      strokeLines(g, P, GEO.cnProvBorders, "rgba(148,163,184,0.38)", 1, [5, 4]);
+      strokeLines(g, P, GEO.cnRivers, "rgba(56,189,248,0.5)", 1.4);
+      fillRings(g, P, GEO.cnLakes, WATER, "rgba(56,189,248,0.5)", 1);
+    }
+    if (v === "germany") {
+      fillRings(g, P, [GEO.deBorder], HI, "rgba(125,211,252,0.85)", 1.6);
+      fillRings(g, P, [GEO.deSaxony], "rgba(251,191,36,0.16)", "rgba(251,191,36,0.6)", 1.2);
+      fillRings(g, P, GEO.euIslands, HI, "rgba(125,211,252,0.6)", 1);
+      strokeLines(g, P, GEO.euNeighborBorders, "rgba(148,163,184,0.42)", 1, [5, 4]);
+      strokeLines(g, P, GEO.deRivers, "rgba(56,189,248,0.5)", 1.3);
+    }
+    if (v === "usa") {
+      strokeLines(g, P, GEO.usStateLines, "rgba(148,163,184,0.28)", 1, [4, 4]);
+      fillRings(g, P, [GEO.usAzPoly, GEO.usWaPoly], HI, "rgba(125,211,252,0.8)", 1.4);
+      strokeLines(g, P, GEO.usIntlBorders, "rgba(148,163,184,0.55)", 1.1, [6, 4]);
+      fillRings(g, P, GEO.usGreatLakes, WATER, "rgba(56,189,248,0.5)", 1);
+      strokeLines(g, P, GEO.usRivers, "rgba(56,189,248,0.45)", 1.3);
+    }
+    drawMapText(g, L);
+    drawGraticuleLabels(g, L);
+    drawScaleBar(g, L);
+  }
+  const staticCache = { key: "", canvas: null };
+  function getStaticLayer(L) {
+    const key = `${L.view}|${CW}|${CH}|${DPR}|${L.top}|${L.bot}`;
+    if (staticCache.key === key && staticCache.canvas) return staticCache.canvas;
+    const oc = staticCache.canvas || document.createElement("canvas");
+    oc.width = Math.round(CW * DPR); oc.height = Math.round(CH * DPR);
+    const g = oc.getContext("2d"); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, CW, CH);
+    drawStaticMap(g, L);
+    staticCache.key = key; staticCache.canvas = oc;
+    return oc;
+  }
   function drawIsoBox(cx, cy, w, d, h, topCol, leftCol, rightCol, strokeCol, alpha = 1) {
     ctx.save(); ctx.globalAlpha = alpha;
     const xL = cx - w, yL = cy - d * 0.5, xR = cx + w, yR = cy - d * 0.5, xB = cx, yB = cy, xT = cx, yT = cy - d;
@@ -334,14 +513,16 @@
     ctx.restore();
   }
   function drawMiniFab(x, y, opts) {
-    const { status, category, scale = 1, selected = false, hovered = false, dimmed = false, isHybrid = false, t = 0 } = opts;
+    const { status, category, scale = 1, selected = false, hovered = false, dimmed = false, isHybrid = false, t = 0, noRings = false } = opts;
     const alpha = dimmed ? 0.22 : 1; ctx.save(); ctx.globalAlpha = alpha;
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + x * 0.04);
     const ringCol = status === "operating" ? "52, 211, 153" : status === "construction" ? "251, 191, 36" : "56, 189, 248";
     const ringR = (17 + pulse * 4 + (selected ? 5 : 0)) * scale;
+    if (!noRings) {
     ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.25, ringR * 0.58, 0, 0, Math.PI * 2); ctx.strokeStyle = `rgba(${ringCol}, ${selected ? 0.92 : 0.42 + pulse * 0.25})`; ctx.lineWidth = selected ? 2.2 : 1.3; if (status === "planned") ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
     if (category === "packaging") { ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.48, ringR * 0.72, 0, 0, Math.PI * 2); ctx.strokeStyle = `rgba(167,139,250,${selected ? 0.85 : 0.45})`; ctx.lineWidth = 1.2; ctx.stroke(); }
     if (selected || hovered) { ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.65, ringR * 0.82, 0, 0, Math.PI * 2); ctx.strokeStyle = selected ? "rgba(250,204,21,0.9)" : "rgba(186,230,253,0.7)"; ctx.lineWidth = selected ? 2 : 1.2; ctx.stroke(); }
+    }
     const w = (category === "packaging" ? 13 : 16) * scale, d = (category === "packaging" ? 11 : 13) * scale;
     if (status === "operating") {
       const h = (category === "packaging" ? 15 : 12) * scale;
@@ -364,107 +545,164 @@
     ctx.restore();
   }
   function drawTechBackdrop(t) {
-    ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.065)"; ctx.lineWidth = 1;
-    for (let x = 0; x < CW; x += 44) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,CH); ctx.stroke(); }
-    for (let y = 0; y < CH; y += 44) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(CW,y); ctx.stroke(); }
+    ctx.save();
     const scanX = ((t * 55) % (CW + 180)) - 90, grad = ctx.createLinearGradient(scanX - 60, 0, scanX + 10, 0);
     grad.addColorStop(0, "rgba(56,189,248,0)"); grad.addColorStop(1, "rgba(56,189,248,0.05)"); ctx.fillStyle = grad; ctx.fillRect(scanX - 60, 0, 70, CH); ctx.restore();
   }
-  function renderGlobalView(t) {
-    state.hitTargets = [];
-    ctx.save();
-    WORLD_POLYS.forEach((poly, idx) => {
-      ctx.beginPath(); poly.forEach(([lon, lat], i) => { const px = projLon(lon) * CW, py = projLat(lat) * CH; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }); ctx.closePath();
-      if (idx === 8) { ctx.fillStyle = "rgba(52,211,153,0.55)"; ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2; } else { ctx.fillStyle = "rgba(23,42,74,0.85)"; ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1; }
-      ctx.fill(); ctx.stroke();
-    });
+  function statusRGB(st) { return st === "operating" ? "52,211,153" : st === "construction" ? "251,191,36" : "56,189,248"; }
+  function drawSiteDot(x, y, o) {
+    const rgb = statusRGB(o.status), s = o.size || 1, pulse = 0.5 + 0.5 * Math.sin(o.t * 3 + x * 0.05);
+    ctx.save(); ctx.globalAlpha = o.dimmed ? 0.22 : 1;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, 15 * s); gr.addColorStop(0, `rgba(${rgb},0.5)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, 15 * s, 0, PI2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, (5.5 + pulse * 4.5) * s, 0, PI2); ctx.strokeStyle = `rgba(${rgb},${0.75 - pulse * 0.45})`; ctx.lineWidth = 1.2;
+    if (o.status === "planned" || o.approx) ctx.setLineDash([2.5, 2.5]); ctx.stroke(); ctx.setLineDash([]);
+    if (o.category === "packaging") { ctx.beginPath(); ctx.arc(x, y, 6.6 * s, 0, PI2); ctx.strokeStyle = "rgba(196,181,253,0.9)"; ctx.lineWidth = 1.3; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, 3.7 * s, 0, PI2); ctx.fillStyle = o.approx ? "rgba(7,13,25,0.95)" : `rgb(${rgb})`; ctx.fill();
+    ctx.strokeStyle = o.approx ? `rgb(${rgb})` : "rgba(248,250,252,0.9)"; ctx.lineWidth = 1.1; ctx.stroke();
+    if (o.selected || o.hovered) { ctx.beginPath(); ctx.arc(x, y, 9.5 * s, 0, PI2); ctx.strokeStyle = o.selected ? "#fde047" : "rgba(186,230,253,0.9)"; ctx.lineWidth = 2; ctx.stroke(); }
     ctx.restore();
-    const coords = { germany: { x: CW * 0.165, y: CH * 0.33 }, china: { x: CW * 0.455, y: CH * 0.47 }, taiwan: { x: CW * 0.532, y: CH * 0.56 }, japan: { x: CW * 0.622, y: CH * 0.47 }, usa: { x: CW * 0.842, y: CH * 0.46 } };
-    const twP = coords.taiwan;
-    ["germany","china","japan","usa"].forEach((rid, idx) => {
-      const dst = coords[rid], midX = (twP.x + dst.x) * 0.5, midY = Math.min(twP.y, dst.y) - (rid === "china" ? 34 : rid === "japan" ? 42 : 95);
-      ctx.save(); ctx.beginPath(); ctx.moveTo(twP.x, twP.y); ctx.quadraticCurveTo(midX, midY, dst.x, dst.y); ctx.strokeStyle = "rgba(56,189,248,0.34)"; ctx.lineWidth = 1.6; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
-      for (let p = 0; p < 2; p++) { const u = (t * 0.26 + idx * 0.19 + p * 0.5) % 1, bx = (1-u)*(1-u)*twP.x + 2*(1-u)*u*midX + u*u*dst.x, by = (1-u)*(1-u)*twP.y + 2*(1-u)*u*midY + u*u*dst.y, glow = ctx.createRadialGradient(bx,by,0,bx,by,7); glow.addColorStop(0,"rgba(254,240,138,1)"); glow.addColorStop(0.5,"rgba(56,189,248,0.7)"); glow.addColorStop(1,"rgba(56,189,248,0)"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx,by,7,0,Math.PI*2); ctx.fill(); }
+  }
+  // 太近的定位點自動「蜘蛛展開」，並以細線拉回真實座標
+  function spreadPoints(items, minD) {
+    const used = new Set();
+    items.forEach((a, i) => {
+      if (used.has(i)) return;
+      const cluster = [i]; used.add(i);
+      for (let q = 0; q < cluster.length; q++) items.forEach((b, j) => { if (!used.has(j) && Math.hypot(items[cluster[q]].tx - b.tx, items[cluster[q]].ty - b.ty) < minD) { used.add(j); cluster.push(j); } });
+      if (cluster.length === 1) return;
+      const n = cluster.length, cx = cluster.reduce((s, j) => s + items[j].tx, 0) / n, cy = cluster.reduce((s, j) => s + items[j].ty, 0) / n;
+      const r = n === 2 ? minD * 0.6 : minD / (2 * Math.sin(Math.PI / n));
+      const angOf = j => { const dx = items[j].tx - cx, dy = items[j].ty - cy; return Math.hypot(dx, dy) < 0.01 ? 0 : Math.atan2(dy, dx); };
+      cluster.sort((p, q) => angOf(p) - angOf(q));
+      const a0 = angOf(cluster[0]);
+      cluster.forEach((j, k) => { const ang = a0 + (k * PI2) / n; items[j].x = cx + Math.cos(ang) * r; items[j].y = cy + Math.sin(ang) * r; items[j].spread = true; });
+    });
+    return items;
+  }
+  function stackColumn(items, top, bottom, h, gap) {
+    items.sort((a, b) => a.y - b.y);
+    const n = items.length; if (!n) return;
+    if (n * h + (n - 1) * gap > bottom - top) { const step = (bottom - top - h) / Math.max(1, n - 1); items.forEach((it, i) => { it.by = top + i * step; }); return; }
+    let prev = top - gap;
+    items.forEach(it => { it.by = Math.max(it.y - h / 2, prev + gap); prev = it.by + h; });
+    for (let i = n - 1; i >= 0; i--) { const lim = i === n - 1 ? bottom - h : items[i + 1].by - gap - h; if (items[i].by > lim) items[i].by = lim; }
+  }
+  function fitText(text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let s = text; while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+    return s + "…";
+  }
+  function leader(x, y, box, color, width, alpha) {
+    const ax = Math.max(box.x, Math.min(box.x + box.w, x)), ay = Math.max(box.y, Math.min(box.y + box.h, y));
+    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, PI2); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+  }
+  function drawFabCard(fab, box, o) {
+    const st = o.status, sm = statusMeta(st), narrow = o.narrow, showIcon = !narrow && box.w >= 150;
+    ctx.save(); ctx.globalAlpha = o.dimmed ? 0.3 : 1;
+    roundRect(ctx, box.x, box.y, box.w, box.h, 9);
+    ctx.fillStyle = o.selected ? "rgba(25,48,84,0.97)" : (o.hovered ? "rgba(20,38,68,0.95)" : "rgba(8,16,31,0.9)"); ctx.fill();
+    ctx.strokeStyle = o.selected ? "#fde047" : (o.hovered ? "#7dd3fc" : "rgba(56,189,248,0.34)"); ctx.lineWidth = o.selected ? 1.8 : 1; ctx.stroke();
+    roundRect(ctx, box.x + 1, box.y + 4, 4, box.h - 8, 2); ctx.fillStyle = sm.color; ctx.fill();
+    const tx = box.x + (showIcon ? 44 : 10), tw = box.x + box.w - tx - 6;
+    ctx.fillStyle = o.selected ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${narrow ? 10.5 : 12.2}px ${FONT}`;
+    ctx.fillText(fitText(fab.shortName, tw), tx, box.y + (narrow ? 15 : 19));
+    ctx.fillStyle = sm.color; ctx.font = `700 ${narrow ? 9.5 : 10.5}px ${FONT}`;
+    const cat = fab.category === "packaging" ? "封裝" : fab.category === "logic" ? "邏輯" : "成熟／車用";
+    ctx.fillText(fitText(`● ${sm.short} · ${cat}${fab.geoApprox ? " · 示意位置" : ""}`, tw), tx, box.y + (narrow ? 29 : 36));
+    if (o.schedule) { ctx.fillStyle = "#94a3b8"; ctx.font = `600 ${narrow ? 9 : 10}px ${FONT}`; ctx.fillText(fitText(fab.shortSchedule || fab.completionDate, tw), tx, box.y + (narrow ? 42 : 52)); }
+    ctx.restore();
+    if (showIcon) {
+      ctx.save(); ctx.beginPath(); ctx.rect(box.x + 6, box.y + 1, 36, box.h - 2); ctx.clip();
+      drawMiniFab(box.x + 24, box.y + box.h * 0.68, { status: st, category: fab.category, scale: 0.56, selected: false, hovered: false, dimmed: o.dimmed, isHybrid: fab.isHybridActive, t: o.t, noRings: true });
+      ctx.restore();
+    }
+  }
+  function fabDimmed(fab, st) { return !((state.statusFilter === "all" || state.statusFilter === st) && (state.view !== "taiwan" || state.catFilter === "all" || state.catFilter === fab.category)); }
+  function renderGlobalView(t) {
+    state.hitTargets = []; state.fabScreen = {}; state.regionScreen = {};
+    const L = computeLayout("global"), P = L.proj, isNarrow = L.narrow;
+    ctx.drawImage(getStaticLayer(L), 0, 0, CW, CH);
+    const hubs = {}; REGIONS.forEach(r => { hubs[r.id] = P.pt(REGION_HUB[r.id]); state.regionScreen[r.id] = hubs[r.id]; });
+    const twP = hubs.taiwan;
+    ["germany", "china", "japan", "usa"].forEach((rid, idx) => {
+      const dst = hubs[rid], dist = Math.hypot(dst.x - twP.x, dst.y - twP.y), midX = (twP.x + dst.x) * 0.5, midY = Math.min(twP.y, dst.y) - Math.min(110, dist * 0.32);
+      ctx.save(); ctx.beginPath(); ctx.moveTo(twP.x, twP.y); ctx.quadraticCurveTo(midX, midY, dst.x, dst.y); ctx.strokeStyle = "rgba(56,189,248,0.38)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+      for (let p = 0; p < 2; p++) { const u = (t * 0.26 + idx * 0.19 + p * 0.5) % 1, bx = (1 - u) * (1 - u) * twP.x + 2 * (1 - u) * u * midX + u * u * dst.x, by = (1 - u) * (1 - u) * twP.y + 2 * (1 - u) * u * midY + u * u * dst.y, glow = ctx.createRadialGradient(bx, by, 0, bx, by, 6); glow.addColorStop(0, "rgba(254,240,138,1)"); glow.addColorStop(0.5, "rgba(56,189,248,0.7)"); glow.addColorStop(1, "rgba(56,189,248,0)"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by, 6, 0, PI2); ctx.fill(); }
       ctx.restore();
     });
-    const isNarrow = CW < 620;
-    REGIONS.forEach(reg => {
-      const pos = coords[reg.id], regFabs = FABS.filter(f => f.region === reg.id);
+    FABS.forEach(f => { if (!f.geo) return; const p = P.pt(f.geo), st = getFabStatusAtYear(f, state.simYear); ctx.beginPath(); ctx.arc(p.x, p.y, isNarrow ? 1.6 : 2.2, 0, PI2); ctx.fillStyle = `rgba(${statusRGB(st)},${state.statusFilter === "all" || state.statusFilter === st ? 0.95 : 0.2})`; ctx.fill(); });
+    const cardW = isNarrow ? 106 : 170, cardH = isNarrow ? 40 : 60, sc = isNarrow ? 0.7 : 1;
+    const OFFS = { germany: [18, 26], china: [-cardW - 24, -cardH - 26], japan: [26, -cardH - 30], taiwan: [24, 30], usa: [-cardW - 26, 26] };
+    const boxes = REGIONS.map(reg => { const h = hubs[reg.id], o = OFFS[reg.id] || [20, 20]; return { reg, x: Math.max(8, Math.min(CW - cardW - 8, h.x + o[0] * sc)), y: Math.max(L.top, Math.min(CH - cardH - L.bot, h.y + o[1] * sc)), w: cardW, h: cardH }; });
+    for (let it = 0; it < 6; it++) for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]; if (a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4) { const push = (a.y <= b.y ? 1 : -1) * ((a.y <= b.y ? a.y + a.h - b.y : b.y + b.h - a.y) + 6); let ny = b.y + push; if (ny + b.h > CH - L.bot || ny < L.top) ny = b.y - push * 1.0; b.y = Math.max(L.top, Math.min(CH - cardH - L.bot, ny)); }
+    }
+    boxes.forEach(box => {
+      const reg = box.reg, pos = hubs[reg.id], regFabs = FABS.filter(f => f.region === reg.id);
       let cOp = 0, cCon = 0, cPlan = 0; regFabs.forEach(f => { const st = getFabStatusAtYear(f, state.simYear); if (st === "operating") cOp++; else if (st === "construction") cCon++; else cPlan++; });
       const matchesFilter = state.statusFilter === "all" || (state.statusFilter === "operating" && cOp > 0) || (state.statusFilter === "construction" && cCon > 0) || (state.statusFilter === "planned" && cPlan > 0);
       const domStatus = cOp > 0 ? "operating" : cCon > 0 ? "construction" : "planned", isTW = reg.id === "taiwan", isHovered = state.hoveredId === `region:${reg.id}`;
-      if (isTW) { const twR = (38 + Math.sin(t * 2.6) * 6) * (isNarrow ? 0.75 : 1), rad = ctx.createRadialGradient(pos.x,pos.y,4,pos.x,pos.y,twR); rad.addColorStop(0,"rgba(250,204,21,0.34)"); rad.addColorStop(0.6,"rgba(52,211,153,0.14)"); rad.addColorStop(1,"rgba(52,211,153,0)"); ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(pos.x,pos.y,twR,0,Math.PI*2); ctx.fill(); }
-      const sc = (isTW ? 1.28 : 1.02) * (isNarrow ? 0.78 : 1);
-      drawMiniFab(pos.x, pos.y, { status: domStatus, category: isTW ? "logic" : (reg.id === "germany" || reg.id === "china" ? "specialty" : "logic"), scale: sc, selected: isTW, hovered: isHovered, dimmed: !matchesFilter, isHybrid: cOp > 0 && cCon > 0, t });
-      if (cOp > 0 && cCon > 0 && !isTW) drawAnimatedCrane(pos.x + 17 * sc, pos.y - 2 * sc, sc * 0.72, t);
-      const cardW = isNarrow ? 116 : (isTW ? 174 : 148), cardH = isNarrow ? 48 : (isTW ? 62 : 52);
-      let lx = pos.x - cardW / 2, ly = pos.y + 22 * sc;
-      if (reg.id === "china") { lx = pos.x - cardW * 0.72; ly = pos.y - cardH - 36; }
-      if (reg.id === "japan") { lx = pos.x - cardW * 0.42; ly = pos.y - cardH - 36; }
-      if (reg.id === "taiwan") { lx = pos.x - cardW / 2; ly = pos.y + 30 * sc; }
-      if (reg.id === "usa") { lx = Math.min(CW - cardW - 10, pos.x - cardW / 2); ly = pos.y + 28 * sc; }
-      if (reg.id === "germany") { lx = Math.max(10, pos.x - cardW / 2); ly = pos.y + 28 * sc; }
-      lx = Math.max(8, Math.min(CW - cardW - 8, lx)); ly = Math.max(58, Math.min(CH - cardH - 44, ly));
+      if (isTW) { const twR = (30 + Math.sin(t * 2.6) * 5) * sc, rad = ctx.createRadialGradient(pos.x, pos.y, 3, pos.x, pos.y, twR); rad.addColorStop(0, "rgba(250,204,21,0.3)"); rad.addColorStop(0.6, "rgba(52,211,153,0.12)"); rad.addColorStop(1, "rgba(52,211,153,0)"); ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(pos.x, pos.y, twR, 0, PI2); ctx.fill(); }
+      leader(pos.x, pos.y, box, isTW ? "rgba(250,204,21,0.8)" : "rgba(125,211,252,0.6)", 1.2, matchesFilter ? 1 : 0.3);
+      drawSiteDot(pos.x, pos.y, { status: domStatus, category: "logic", size: (isTW ? 1.25 : 1.05) * sc, selected: isTW, hovered: isHovered, dimmed: !matchesFilter, t });
       ctx.save(); ctx.globalAlpha = matchesFilter ? 1 : 0.3;
-      ctx.strokeStyle = isTW ? "rgba(250,204,21,0.75)" : "rgba(125,211,252,0.45)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(lx + cardW / 2, ly > pos.y ? ly : ly + cardH); ctx.stroke();
-      roundRect(ctx, lx, ly, cardW, cardH, 10); ctx.fillStyle = isHovered ? "rgba(23,45,82,0.96)" : (isTW ? "rgba(12,34,52,0.94)" : "rgba(10,19,36,0.9)"); ctx.fill(); ctx.strokeStyle = isHovered ? "#fde047" : (isTW ? "rgba(250,204,21,0.78)" : "rgba(56,189,248,0.38)"); ctx.lineWidth = isTW || isHovered ? 1.7 : 1; ctx.stroke();
-      ctx.fillStyle = isTW ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${isNarrow ? 11.5 : 13}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`${reg.flag} ${reg.shortName}`, lx + 9, ly + (isNarrow ? 17 : 20));
-      const parts = []; if (cOp) parts.push(`🟢${cOp}`); if (cCon) parts.push(`🟠${cCon}`); if (cPlan) parts.push(`🔵${cPlan}`);
-      ctx.fillStyle = "#cbd5e1"; ctx.font = `700 ${isNarrow ? 10.5 : 11.5}px ui-monospace, monospace`; ctx.fillText(parts.join("  "), lx + 9, ly + (isNarrow ? 35 : 39));
-      if (isTW && !isNarrow) { ctx.fillStyle = "#34d399"; ctx.font = `800 10.5px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText("點擊進入西部廊帶特寫 ↗", lx + 9, ly + 54); }
+      roundRect(ctx, box.x, box.y, box.w, box.h, 10); ctx.fillStyle = isHovered ? "rgba(23,45,82,0.96)" : (isTW ? "rgba(12,34,52,0.95)" : "rgba(10,19,36,0.92)"); ctx.fill(); ctx.strokeStyle = isHovered ? "#fde047" : (isTW ? "rgba(250,204,21,0.8)" : "rgba(56,189,248,0.4)"); ctx.lineWidth = isTW || isHovered ? 1.7 : 1; ctx.stroke();
+      ctx.fillStyle = isTW ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${isNarrow ? 11 : 13}px ${FONT}`; ctx.fillText(fitText(`${reg.flag} ${reg.shortName}`, box.w - 14), box.x + 8, box.y + (isNarrow ? 16 : 20));
+      let cx = box.x + 9; const cy = box.y + (isNarrow ? 30 : 37); ctx.font = `800 ${isNarrow ? 10 : 11.5}px ui-monospace, monospace`; ctx.textBaseline = "middle";
+      [["operating", cOp], ["construction", cCon], ["planned", cPlan]].forEach(([st, n]) => { if (!n) return; ctx.beginPath(); ctx.arc(cx + 4, cy, 4, 0, PI2); ctx.fillStyle = `rgb(${statusRGB(st)})`; ctx.fill(); ctx.fillStyle = "#e2e8f0"; ctx.fillText(String(n), cx + 11, cy + 0.5); cx += 30; });
+      ctx.textBaseline = "alphabetic";
+      if (!isNarrow) { ctx.fillStyle = isTW ? "#34d399" : "#7dd3fc"; ctx.font = `800 10.5px ${FONT}`; ctx.fillText(isTW ? "點擊進入西部廊帶特寫 ↗" : "點擊放大真實地圖 ↗", box.x + 9, box.y + 53); }
       ctx.restore();
-      state.hitTargets.push({ type: "region", id: reg.id, x: pos.x - 28, y: pos.y - 30, w: 56, h: 56 });
-      state.hitTargets.push({ type: "region", id: reg.id, x: lx, y: ly, w: cardW, h: cardH });
+      state.hitTargets.push({ type: "region", id: reg.id, x: pos.x - 14, y: pos.y - 14, w: 28, h: 28 });
+      state.hitTargets.push({ type: "region", id: reg.id, x: box.x, y: box.y, w: box.w, h: box.h });
     });
   }
-  function renderTaiwanCorridorView(t) {
-    state.hitTargets = [];
-    const isNarrow = CW < 620, mapH = CH * 0.86, mapW = mapH * 0.72, ox = CW * 0.50 - mapW * 0.48, oy = CH * 0.08;
-    const toXY = (pt) => ({ x: ox + pt.x * mapW, y: oy + pt.y * mapH });
-    const seaGlow = ctx.createRadialGradient(CW * 0.48, CH * 0.52, 20, CW * 0.48, CH * 0.52, mapH * 0.58); seaGlow.addColorStop(0,"rgba(16,185,129,0.14)"); seaGlow.addColorStop(0.55,"rgba(56,189,248,0.07)"); seaGlow.addColorStop(1,"rgba(6,13,26,0)"); ctx.fillStyle = seaGlow; ctx.fillRect(0,0,CW,CH);
-    ctx.save(); ctx.beginPath(); TAIWAN_POLY.forEach(([px,py],i) => { const sx=ox+px*mapW, sy=oy+py*mapH; if (i===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy); }); ctx.closePath();
-    const twGrad = ctx.createLinearGradient(ox,oy,ox+mapW,oy+mapH); twGrad.addColorStop(0,"#122b45"); twGrad.addColorStop(0.5,"#153652"); twGrad.addColorStop(1,"#0f283e"); ctx.fillStyle = twGrad; ctx.shadowColor = "rgba(56,189,248,0.35)"; ctx.shadowBlur = 20; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(125,211,252,0.72)"; ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath(); TAIWAN_RIDGE.forEach(([px,py],i)=>{ const sx=ox+px*mapW, sy=oy+py*mapH; if(i===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy); }); ctx.strokeStyle = "rgba(148,163,184,0.24)"; ctx.lineWidth = 1.6; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(148,163,184,0.22)"; ctx.font = `700 11px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText("台灣海峽", ox + mapW * 0.04, oy + mapH * 0.36); ctx.fillText("太平洋", ox + mapW * 0.72, oy + mapH * 0.60); ctx.restore();
-    const twFabs = FABS.filter(f => f.region === "taiwan").sort((a,b) => a.corridorOrder - b.corridorOrder), pts = twFabs.map(f => toXY(f.twPos));
-    ctx.save(); ctx.beginPath(); pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); }); ctx.strokeStyle = "rgba(250,204,21,0.24)"; ctx.lineWidth = 11; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(); ctx.strokeStyle = "rgba(56,189,248,0.85)"; ctx.lineWidth = 2.8; ctx.stroke();
-    for (let k = 0; k < 4; k++) { const pr = (t * 0.22 + k * 0.25) % 1, segTotal = pts.length - 1, sf = pr * segTotal, idx = Math.min(segTotal - 1, Math.floor(sf)), fr = sf - idx, px = pts[idx].x + (pts[idx+1].x - pts[idx].x) * fr, py = pts[idx].y + (pts[idx+1].y - pts[idx].y) * fr, g = ctx.createRadialGradient(px,py,0,px,py,9); g.addColorStop(0, k%2===0?"#fef08a":"#c4b5fd"); g.addColorStop(0.5, k%2===0?"rgba(52,211,153,0.7)":"rgba(167,139,250,0.6)"); g.addColorStop(1,"rgba(56,189,248,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px,py,9,0,Math.PI*2); ctx.fill(); }
-    ctx.restore();
-    const leftFabs = twFabs.filter(f => f.labelSide === "left"), rightFabs = twFabs.filter(f => f.labelSide === "right"), labelMap = {}, cardW = isNarrow ? Math.min(138, CW * 0.34) : Math.min(206, CW * 0.24), cardH = isNarrow ? 42 : 48, topPad = 62, botPad = 48, availH = CH - topPad - botPad;
-    function assignSlots(list, side) { const stepY = availH / Math.max(1, list.length); list.forEach((f, idx) => { labelMap[f.id] = { x: side === "left" ? 12 : CW - cardW - 12, y: topPad + idx * stepY + (stepY - cardH) * 0.5, w: cardW, h: cardH, side }; }); }
-    assignSlots(leftFabs, "left"); assignSlots(rightFabs, "right");
-    twFabs.forEach((fab, idx) => {
-      const p = pts[idx], st = getFabStatusAtYear(fab, state.simYear), stInfo = statusMeta(st), isSelected = state.selectedFabId === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = !((state.statusFilter === "all" || state.statusFilter === st) && (state.catFilter === "all" || state.catFilter === fab.category));
-      const box = labelMap[fab.id], anchorX = box.side === "left" ? box.x + box.w : box.x, anchorY = box.y + box.h * 0.5;
-      ctx.save(); ctx.globalAlpha = dimmed ? 0.18 : (isSelected || isHovered ? 0.95 : 0.55);
-      ctx.strokeStyle = isSelected ? "#fde047" : stInfo.color; ctx.lineWidth = isSelected ? 1.8 : 1.1; ctx.beginPath(); ctx.moveTo(p.x, p.y); const elbowX = box.side === "left" ? Math.max(anchorX + 12, p.x - 24) : Math.min(anchorX - 12, p.x + 24); ctx.lineTo(elbowX, anchorY); ctx.lineTo(anchorX, anchorY); ctx.stroke();
-      roundRect(ctx, box.x, box.y, box.w, box.h, 9); ctx.fillStyle = isSelected ? "rgba(25,48,84,0.96)" : (isHovered ? "rgba(20,38,68,0.94)" : "rgba(8,16,31,0.88)"); ctx.fill(); ctx.strokeStyle = isSelected ? "#fde047" : (isHovered ? "#7dd3fc" : "rgba(56,189,248,0.34)"); ctx.lineWidth = isSelected ? 1.8 : 1; ctx.stroke();
-      roundRect(ctx, box.x + 1, box.y + 4, 4, box.h - 8, 2); ctx.fillStyle = stInfo.color; ctx.fill();
-      ctx.fillStyle = isSelected ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${isNarrow ? 10.5 : 12.2}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(fab.shortName, box.x + 11, box.y + (isNarrow ? 17 : 19));
-      ctx.fillStyle = stInfo.color; ctx.font = `700 ${isNarrow ? 9.5 : 10.5}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`${stInfo.short} · ${fab.category === "packaging" ? "🧊封裝" : "⚡邏輯"}`, box.x + 11, box.y + (isNarrow ? 33 : 37)); ctx.restore();
-      drawMiniFab(p.x, p.y, { status: st, category: fab.category, scale: isNarrow ? 0.72 : 0.92, selected: isSelected, hovered: isHovered, dimmed, isHybrid: fab.isHybridActive, t });
-      state.hitTargets.push({ type: "fab", id: fab.id, x: p.x - 22, y: p.y - 24, w: 44, h: 42 }); state.hitTargets.push({ type: "fab", id: fab.id, x: box.x, y: box.y, w: box.w, h: box.h });
-    });
+  function layoutRegionFabs(L, fabs) {
+    const P = L.proj;
+    const items = fabs.map(f => { const p = P.pt(f.geo); return { fab: f, tx: p.x, ty: p.y, x: p.x, y: p.y }; });
+    spreadPoints(items, L.narrow ? 12 : 14);
+    return items;
   }
-  function renderRegionDetailView(regionId, t) {
-    state.hitTargets = [];
-    const reg = regionById(regionId), fabs = FABS.filter(f => f.region === regionId), isNarrow = CW < 620;
-    ctx.save(); const cx = CW * 0.5, cy = CH * 0.54, rx = CW * 0.42, ry = CH * 0.34;
-    ctx.beginPath(); ctx.moveTo(cx,cy-ry); ctx.lineTo(cx+rx,cy); ctx.lineTo(cx,cy+ry); ctx.lineTo(cx-rx,cy); ctx.closePath();
-    const g = ctx.createRadialGradient(cx,cy,10,cx,cy,rx); g.addColorStop(0,"rgba(22,46,82,0.75)"); g.addColorStop(1,"rgba(10,20,38,0.45)"); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(56,189,248,0.36)"; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.strokeStyle = "rgba(56,189,248,0.12)"; ctx.lineWidth = 1;
-    for (let i = 1; i < 6; i++) { const f = i / 6; ctx.beginPath(); ctx.moveTo(cx-rx*f,cy-ry*(1-f)); ctx.lineTo(cx+rx*(1-f),cy+ry*f); ctx.moveTo(cx+rx*f,cy-ry*(1-f)); ctx.lineTo(cx-rx*(1-f),cy+ry*f); ctx.stroke(); }
-    ctx.fillStyle = "rgba(148,163,184,0.16)"; ctx.font = `900 ${isNarrow ? 22 : 34}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = "center"; ctx.fillText(`${reg.flag} ${reg.shortName} 園區戰情視角`, cx, CH * 0.22); ctx.textAlign = "left"; ctx.restore();
-    if (fabs.length > 1) { ctx.save(); ctx.beginPath(); fabs.forEach((f,i)=>{ const px=CW*f.localPos.x, py=CH*f.localPos.y; if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }); ctx.strokeStyle = "rgba(56,189,248,0.4)"; ctx.lineWidth = 2; ctx.setLineDash([6,5]); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
-    fabs.forEach(fab => {
-      const px = CW * fab.localPos.x, py = CH * fab.localPos.y, st = getFabStatusAtYear(fab, state.simYear), stInfo = statusMeta(st), isSelected = state.selectedFabId === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = !(state.statusFilter === "all" || state.statusFilter === st), sc = isNarrow ? 1.15 : 1.55;
-      drawMiniFab(px, py, { status: st, category: fab.category, scale: sc, selected: isSelected, hovered: isHovered, dimmed, t });
-      const cardW = isNarrow ? 148 : 196, cardH = isNarrow ? 54 : 62, lx = Math.max(10, Math.min(CW - cardW - 10, px - cardW / 2)), ly = Math.min(CH - cardH - 44, py + 24 * sc);
-      ctx.save(); ctx.globalAlpha = dimmed ? 0.25 : 1; roundRect(ctx, lx, ly, cardW, cardH, 10); ctx.fillStyle = isSelected ? "rgba(25,48,84,0.96)" : "rgba(9,17,32,0.92)"; ctx.fill(); ctx.strokeStyle = isSelected ? "#fde047" : stInfo.color; ctx.lineWidth = isSelected ? 2 : 1.2; ctx.stroke();
-      ctx.fillStyle = isSelected ? "#fef08a" : "#fff"; ctx.font = `800 ${isNarrow ? 11.5 : 13}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(fab.shortName, lx + 10, ly + 20);
-      ctx.fillStyle = stInfo.color; ctx.font = `700 ${isNarrow ? 10 : 11}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`● ${stInfo.text}`, lx + 10, ly + 37);
-      ctx.fillStyle = "#94a3b8"; ctx.font = `600 ${isNarrow ? 9.5 : 10.5}px ui-monospace, monospace`; const rawDate = fab.shortSchedule || fab.completionDate; const sd = rawDate.length > 22 ? rawDate.slice(0,22) + "…" : rawDate; ctx.fillText(sd, lx + 10, ly + 53); ctx.restore();
-      state.hitTargets.push({ type: "fab", id: fab.id, x: px - 36, y: py - 42, w: 72, h: 72 }); state.hitTargets.push({ type: "fab", id: fab.id, x: lx, y: ly, w: cardW, h: cardH });
+  function renderRegionMap(regionId, t) {
+    state.hitTargets = []; state.fabScreen = {};
+    const L = computeLayout(regionId), isNarrow = L.narrow, isTW = regionId === "taiwan";
+    ctx.drawImage(getStaticLayer(L), 0, 0, CW, CH);
+    let fabs = FABS.filter(f => f.region === regionId && f.geo);
+    if (isTW) fabs = fabs.sort((a, b) => a.corridorOrder - b.corridorOrder);
+    const items = layoutRegionFabs(L, fabs);
+    if (isTW && items.length > 1) {
+      const pts = items.map(it => ({ x: it.x, y: it.y }));
+      ctx.save(); ctx.beginPath(); pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); ctx.strokeStyle = "rgba(250,204,21,0.22)"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(); ctx.strokeStyle = "rgba(56,189,248,0.8)"; ctx.lineWidth = 2.2; ctx.stroke();
+      for (let k = 0; k < 4; k++) { const pr = (t * 0.22 + k * 0.25) % 1, segTotal = pts.length - 1, sf = pr * segTotal, idx = Math.min(segTotal - 1, Math.floor(sf)), fr = sf - idx, px = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * fr, py = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * fr, g = ctx.createRadialGradient(px, py, 0, px, py, 8); g.addColorStop(0, k % 2 === 0 ? "#fef08a" : "#c4b5fd"); g.addColorStop(0.5, k % 2 === 0 ? "rgba(52,211,153,0.7)" : "rgba(167,139,250,0.6)"); g.addColorStop(1, "rgba(56,189,248,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 8, 0, PI2); ctx.fill(); }
+      ctx.restore();
+    } else if (!isTW && items.length > 1) {
+      ctx.save(); ctx.beginPath(); items.forEach((it, i) => { if (i === 0) ctx.moveTo(it.x, it.y); else ctx.lineTo(it.x, it.y); }); ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    }
+    const schedule = !isTW, cardH = isNarrow ? (schedule ? 48 : 36) : (schedule ? 60 : 46), gap = isNarrow ? 4 : 7;
+    const top = L.top, bottom = CH - L.bot, cfg = L.cfg;
+    const leftX = L.pad, rightX = CW - L.pad - L.cardW, cols = { left: [], right: [] };
+    items.forEach(it => { const side = cfg.cards === "both" ? (it.fab.labelSide === "right" ? "right" : "left") : cfg.cards; cols[side].push(it); });
+    stackColumn(cols.left, top, bottom, cardH, gap); stackColumn(cols.right, top, bottom, cardH, gap);
+    cols.left.forEach(it => { it.box = { x: leftX, y: it.by, w: L.cardW, h: cardH }; });
+    cols.right.forEach(it => { it.box = { x: rightX, y: it.by, w: L.cardW, h: cardH }; });
+    const sel = state.selectedFabId;
+    items.forEach(it => {
+      const fab = it.fab, st = getFabStatusAtYear(fab, state.simYear), sm = statusMeta(st), isSelected = sel === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = fabDimmed(fab, st);
+      leader(it.x, it.y, it.box, isSelected ? "#fde047" : sm.color, isSelected ? 1.7 : 1.05, dimmed ? 0.18 : (isSelected || isHovered ? 0.95 : 0.55));
+    });
+    items.forEach(it => {
+      const fab = it.fab, st = getFabStatusAtYear(fab, state.simYear);
+      if (it.spread) { ctx.save(); ctx.strokeStyle = "rgba(226,232,240,0.55)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(it.tx, it.ty); ctx.lineTo(it.x, it.y); ctx.stroke(); ctx.beginPath(); ctx.arc(it.tx, it.ty, 1.8, 0, PI2); ctx.fillStyle = "#e2e8f0"; ctx.fill(); ctx.restore(); }
+    });
+    items.forEach(it => {
+      const fab = it.fab, st = getFabStatusAtYear(fab, state.simYear), isSelected = sel === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = fabDimmed(fab, st);
+      drawSiteDot(it.x, it.y, { status: st, category: fab.category, size: isNarrow ? 0.85 : 1, selected: isSelected, hovered: isHovered, dimmed, approx: fab.geoApprox, t });
+      drawFabCard(fab, it.box, { status: st, selected: isSelected, hovered: isHovered, dimmed, narrow: isNarrow, schedule, t });
+      state.fabScreen[fab.id] = { x: it.x, y: it.y };
+      state.hitTargets.push({ type: "fab", id: fab.id, x: it.x - 11, y: it.y - 11, w: 22, h: 22 });
+      state.hitTargets.push({ type: "fab", id: fab.id, x: it.box.x, y: it.box.y, w: it.box.w, h: it.box.h });
     });
   }
   function renderRipples(dt) { state.ripples = state.ripples.filter(r => r.age < 1.2); state.ripples.forEach(r => { r.age += dt; const p = r.age / 1.2; ctx.save(); ctx.beginPath(); ctx.arc(r.x,r.y,12+p*62,0,Math.PI*2); ctx.strokeStyle = `rgba(52,211,153,${1-p})`; ctx.lineWidth = 3*(1-p); ctx.stroke(); ctx.restore(); }); }
@@ -477,7 +715,7 @@
     ctx.clearRect(0, 0, CW, CH); drawTechBackdrop(t);
     const ease = 1 - Math.pow(1 - state.viewBlend, 3); ctx.save();
     if (ease < 1) { const s = 0.94 + 0.06 * ease; ctx.globalAlpha = ease; ctx.translate(CW*0.5,CH*0.5); ctx.scale(s,s); ctx.translate(-CW*0.5,-CH*0.5); }
-    if (state.view === "global") renderGlobalView(t); else if (state.view === "taiwan") renderTaiwanCorridorView(t); else renderRegionDetailView(state.view, t);
+    if (state.view === "global") renderGlobalView(t); else renderRegionMap(state.view, t);
     ctx.restore(); renderRipples(dt); requestAnimationFrame(animate);
   }
   function checkNewlyCompleted() {
@@ -485,9 +723,9 @@
       const curr = getFabStatusAtYear(fab, state.simYear), prev = state.prevStatuses[fab.id];
       if (prev !== "operating" && curr === "operating") {
         let rx = CW * 0.5, ry = CH * 0.5;
-        if (state.view === "taiwan" && fab.region === "taiwan") { const mapH = CH * 0.86, mapW = mapH * 0.72; rx = CW * 0.50 - mapW * 0.48 + fab.twPos.x * mapW; ry = CH * 0.08 + fab.twPos.y * mapH; }
-        else if (state.view === fab.region && fab.localPos) { rx = CW * fab.localPos.x; ry = CH * fab.localPos.y; }
-        else if (state.view === "global") { const mc = { germany: [0.165,0.33], china: [0.455,0.47], taiwan: [0.532,0.56], japan: [0.622,0.47], usa: [0.842,0.46] }; const c = mc[fab.region]; if (c) { rx = CW * c[0]; ry = CH * c[1]; } }
+        const fp = state.fabScreen && state.fabScreen[fab.id], rp = state.regionScreen && state.regionScreen[fab.region];
+        if (state.view === fab.region && fp) { rx = fp.x; ry = fp.y; }
+        else if (state.view === "global" && rp) { rx = rp.x; ry = rp.y; }
         state.ripples.push({ x: rx, y: ry, age: 0 });
       }
       state.prevStatuses[fab.id] = curr;
@@ -524,10 +762,16 @@
   function setView(nextView) {
     if (state.view !== nextView) { state.view = nextView; state.viewBlend = 0; }
     document.querySelectorAll("#viewButtons .pill-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === nextView));
+    updateHudText(nextView);
+    if (nextView !== "global") { const cur = FABS.find(f => f.id === state.selectedFabId); if (!cur || cur.region !== nextView) { const first = FABS.find(f => f.region === nextView && f.globalAnchor) || FABS.find(f => f.region === nextView); if (first) state.selectedFabId = first.id; } }
+    renderInspector(); renderCorridorCards(); renderMasterTable(); refreshHudInsets();
+  }
+  function updateHudText(v) {
+    const phone = window.matchMedia("(max-width: 720px)").matches, reg = regionById(v);
     const badgeIcon = document.getElementById("viewBadgeIcon"), badgeTitle = document.getElementById("viewBadgeTitle"), btnQuickTW = document.getElementById("btnQuickTaiwan"), btnBack = document.getElementById("btnBackGlobal"), hint = document.getElementById("mapHint");
-    if (nextView === "global") { badgeIcon.textContent = "🌍"; badgeTitle.textContent = "全球戰略總覽（德・中・台・日・美）"; btnQuickTW.classList.remove("hidden"); btnBack.classList.add("hidden"); hint.textContent = "點各國放大・點台灣進西部廊帶"; }
-    else { const reg = regionById(nextView); badgeIcon.textContent = reg.flag; badgeTitle.textContent = nextView === "taiwan" ? "台灣西部台積廊帶（龍潭 → 寶山 → 中科 → 嘉義 → 南科 → 高雄）" : `${reg.name} 擴廠特寫藍圖`; btnQuickTW.classList.toggle("hidden", nextView === "taiwan"); btnBack.classList.remove("hidden"); hint.textContent = "點擊立體廠房或標籤看規格"; const cur = FABS.find(f => f.id === state.selectedFabId); if (!cur || cur.region !== nextView) { const first = FABS.find(f => f.region === nextView && f.globalAnchor) || FABS.find(f => f.region === nextView); if (first) state.selectedFabId = first.id; } }
-    renderInspector(); renderCorridorCards(); renderMasterTable();
+    btnQuickTW.textContent = phone ? "🇹🇼 台灣廊帶 ↗" : "🇹🇼 進入台灣西部廊帶 ↗"; btnBack.textContent = phone ? "← 全球" : "← 返回全球總覽";
+    if (v === "global") { badgeIcon.textContent = "🌍"; badgeTitle.textContent = phone ? "全球總覽" : "全球戰略總覽（德・中・台・日・美）"; btnQuickTW.classList.remove("hidden"); btnBack.classList.add("hidden"); hint.textContent = "點各國放大・點台灣進西部廊帶"; }
+    else { badgeIcon.textContent = reg.flag; badgeTitle.textContent = v === "taiwan" ? (phone ? "台灣西部廊帶" : "台灣西部台積廊帶（龍潭 → 寶山 → 中科 → 嘉義 → 南科 → 高雄）") : (phone ? reg.shortName : `${reg.name} 擴廠特寫藍圖`); btnQuickTW.classList.toggle("hidden", v === "taiwan" || phone); btnBack.classList.remove("hidden"); hint.textContent = "點擊定位點或卡片看規格"; }
   }
   function selectFab(fabId, autoSwitchView = false) { const fab = FABS.find(f => f.id === fabId); if (!fab) return; state.selectedFabId = fab.id; if (autoSwitchView) setView(fab.region); renderInspector(); renderCorridorCards(); renderMasterTable(); }
   function syncTimelineUI() {
@@ -554,6 +798,7 @@
   canvas.addEventListener("mouseleave", () => { state.hoveredId = null; });
   canvas.addEventListener("click", ev => { const p = getCanvasPos(ev), hit = findHit(p.x, p.y); if (!hit) return; if (hit.type === "region") setView(hit.id); else if (hit.type === "fab") selectFab(hit.id, false); });
   syncTimelineUI(); setView("global"); requestAnimationFrame(animate);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshHudInsets);
 })();
 </script>
 </body>
