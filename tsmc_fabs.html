@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070d19">
+  <title>台積電全球廠房＆台灣西部台積廊帶｜互動動畫戰情地圖</title>
+  <style>
+    :root {
+      --bg: #070d19; --bg-panel: #0e182b; --bg-card: #13213a; --bg-card-hover: #192b4a;
+      --border: rgba(56, 189, 248, 0.22); --border-strong: rgba(56, 189, 248, 0.48);
+      --text: #f1f5f9; --text-dim: #94a3b8; --text-soft: #cbd5e1;
+      --op: #10b981; --op-glow: #34d399; --op-bg: rgba(16, 185, 129, 0.14);
+      --con: #f59e0b; --con-glow: #fbbf24; --con-bg: rgba(245, 158, 11, 0.15);
+      --plan: #38bdf8; --plan-glow: #7dd3fc; --plan-bg: rgba(56, 189, 248, 0.14);
+      --pkg: #a78bfa; --pkg-bg: rgba(167, 139, 250, 0.15);
+      --accent: #38bdf8; --gold: #facc15;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; max-width: 100%; overflow-x: hidden; }
+    body { margin: 0; font-family: var(--sans); background: radial-gradient(circle at 18% 0%, #102446 0%, #070d19 48%, #050a14 100%); color: var(--text); line-height: 1.65; min-height: 100vh; padding: calc(14px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .top-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .brand-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 700; color: var(--plan-glow); background: rgba(56, 189, 248, 0.12); border: 1px solid var(--border); padding: 6px 13px; border-radius: 999px; letter-spacing: 0.3px; }
+    .brand-pill .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--op-glow); box-shadow: 0 0 10px var(--op-glow); animation: pulseDot 1.8s infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.35); } }
+    .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 700; color: var(--text-soft); text-decoration: none; background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); padding: 6px 12px; border-radius: 10px; transition: all 0.18s ease; }
+    .nav-btn:hover { color: #fff; border-color: var(--border-strong); background: var(--bg-card); transform: translateY(-1px); }
+    .hero { background: linear-gradient(135deg, rgba(16, 35, 68, 0.92) 0%, rgba(11, 20, 38, 0.94) 100%); border: 1px solid var(--border); border-radius: 20px; padding: 22px 24px 20px; margin-bottom: 16px; position: relative; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42); }
+    .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 82% 20%, rgba(56, 189, 248, 0.16), transparent 46%), radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.12), transparent 45%); pointer-events: none; }
+    .hero-top { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px; position: relative; z-index: 1; }
+    h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 2.8vw, 2.15rem); font-weight: 900; letter-spacing: -0.4px; line-height: 1.25; background: linear-gradient(90deg, #ffffff 0%, #bae6fd 55%, #34d399 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-sub { margin: 0; color: var(--text-soft); font-size: 0.95rem; max-width: 780px; }
+    .hero-meta { font-family: var(--mono); font-size: 0.78rem; color: var(--text-dim); background: rgba(7, 13, 25, 0.55); border: 1px solid rgba(148, 163, 184, 0.2); padding: 6px 12px; border-radius: 10px; white-space: nowrap; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; position: relative; z-index: 1; }
+    .kpi-card { background: rgba(7, 13, 25, 0.62); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 12px 15px; display: flex; flex-direction: column; gap: 2px; transition: transform 0.2s ease, border-color 0.2s ease; }
+    .kpi-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .kpi-card.k-op { border-left: 4px solid var(--op); }
+    .kpi-card.k-con { border-left: 4px solid var(--con); }
+    .kpi-card.k-plan { border-left: 4px solid var(--plan); }
+    .kpi-card.k-node { border-left: 4px solid var(--pkg); }
+    .kpi-label { font-size: 0.78rem; color: var(--text-dim); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .kpi-val { font-family: var(--mono); font-size: 1.55rem; font-weight: 900; line-height: 1.2; color: #fff; }
+    .kpi-card.k-op .kpi-val { color: var(--op-glow); }
+    .kpi-card.k-con .kpi-val { color: var(--con-glow); }
+    .kpi-card.k-plan .kpi-val { color: var(--plan-glow); }
+    .kpi-card.k-node .kpi-val { color: #d8b4fe; font-size: 1.15rem; padding-top: 4px; white-space: nowrap; }
+    .kpi-sub { font-size: 0.74rem; color: var(--text-dim); }
+    .control-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; background: rgba(14, 24, 43, 0.88); border: 1px solid var(--border); border-radius: 16px; padding: 10px 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .group-label { font-size: 0.76rem; font-weight: 800; color: var(--text-dim); margin-right: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .pill-btn { appearance: none; font-family: var(--sans); font-size: 0.84rem; font-weight: 800; color: var(--text-soft); background: rgba(19, 33, 58, 0.85); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px; padding: 7px 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.16s ease; }
+    .pill-btn:hover { background: var(--bg-card-hover); color: #fff; border-color: var(--border-strong); }
+    .pill-btn.active { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border-color: #7dd3fc; box-shadow: 0 0 18px rgba(56, 189, 248, 0.35); }
+    .pill-btn.hero-tw { border-color: rgba(250, 204, 21, 0.45); color: #fef08a; }
+    .pill-btn.hero-tw.active { background: linear-gradient(135deg, #059669, #0284c7); border-color: #fde047; color: #fff; box-shadow: 0 0 22px rgba(16, 185, 129, 0.45); }
+    .pill-btn.st-op.active { background: rgba(16, 185, 129, 0.28); border-color: var(--op-glow); color: #ecfdf5; box-shadow: 0 0 12px rgba(16, 185, 129, 0.3); }
+    .pill-btn.st-con.active { background: rgba(245, 158, 11, 0.28); border-color: var(--con-glow); color: #fffbeb; box-shadow: 0 0 12px rgba(245, 158, 11, 0.3); }
+    .pill-btn.st-plan.active { background: rgba(56, 189, 248, 0.28); border-color: var(--plan-glow); color: #f0f9ff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+    .dot.op { background: var(--op-glow); box-shadow: 0 0 8px var(--op-glow); }
+    .dot.con { background: var(--con-glow); box-shadow: 0 0 8px var(--con-glow); }
+    .dot.plan { background: var(--plan-glow); box-shadow: 0 0 8px var(--plan-glow); }
+    .dot.pkg { background: var(--pkg); box-shadow: 0 0 8px var(--pkg); }
+    .stage-grid { display: grid; grid-template-columns: minmax(0, 1.68fr) minmax(310px, 0.92fr); gap: 14px; align-items: stretch; margin-bottom: 14px; }
+    .map-shell { background: #060c18; border: 1px solid var(--border); border-radius: 18px; position: relative; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; }
+    .canvas-box { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 460px; background: radial-gradient(circle at 50% 45%, #0c1b35 0%, #060d1a 72%, #040812 100%); }
+    #fabCanvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
+    .map-hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 10px; z-index: 3; }
+    .view-badge { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; background: rgba(7, 13, 25, 0.82); backdrop-filter: blur(8px); border: 1px solid var(--border-strong); border-radius: 12px; padding: 7px 13px; font-size: 0.88rem; font-weight: 800; color: #f8fafc; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+    .view-badge .sub-tag { font-family: var(--mono); font-size: 0.72rem; color: var(--plan-glow); background: rgba(56, 189, 248, 0.16); padding: 2px 7px; border-radius: 6px; }
+    .hud-actions { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .hud-btn { appearance: none; font-family: var(--sans); font-size: 0.8rem; font-weight: 800; color: #e0f2fe; background: rgba(14, 24, 43, 0.88); backdrop-filter: blur(8px); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 10px; padding: 7px 12px; cursor: pointer; transition: all 0.16s ease; }
+    .hud-btn:hover { background: #0284c7; color: #fff; transform: translateY(-1px); }
+    .hud-btn.hidden { display: none; }
+    .map-hud-bottom { position: absolute; bottom: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 3; }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 10px; background: rgba(7, 13, 25, 0.84); backdrop-filter: blur(8px); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 6px 12px; font-size: 0.74rem; font-weight: 700; color: var(--text-soft); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .map-hint { background: rgba(7, 13, 25, 0.8); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 10px; padding: 5px 10px; font-size: 0.72rem; color: var(--text-dim); margin-left: auto; }
+    .timeline-bar { background: linear-gradient(180deg, #0b1426 0%, #091120 100%); border-top: 1px solid var(--border); padding: 14px 16px 15px; }
+    .timeline-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .play-controls { display: flex; align-items: center; gap: 10px; }
+    .play-btn { appearance: none; font-family: var(--sans); font-size: 0.86rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #10b981, #0284c7); border: none; border-radius: 999px; padding: 8px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35); transition: transform 0.15s ease, filter 0.15s ease; }
+    .play-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .play-btn.playing { background: linear-gradient(135deg, #f59e0b, #ea580c); box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35); }
+    .reset-now-btn { appearance: none; font-family: var(--sans); font-size: 0.78rem; font-weight: 700; color: var(--plan-glow); background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+    .reset-now-btn:hover { background: rgba(56, 189, 248, 0.24); }
+    .year-readout { display: flex; align-items: baseline; gap: 8px; }
+    .year-num { font-family: var(--mono); font-size: 1.45rem; font-weight: 900; color: var(--gold); letter-spacing: 0.5px; }
+    .year-tag { font-size: 0.78rem; font-weight: 800; color: #fef08a; background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.35); padding: 2px 9px; border-radius: 999px; }
+    .slider-wrap { position: relative; padding: 4px 2px 2px; }
+    #yearSlider { width: 100%; accent-color: #38bdf8; cursor: pointer; height: 6px; }
+    .year-ticks { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 6px; gap: 4px; }
+    .year-tick { appearance: none; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--text-dim); font-family: var(--mono); font-size: 0.78rem; font-weight: 700; padding: 4px 2px; cursor: pointer; text-align: center; transition: all 0.15s ease; }
+    .year-tick:hover { color: #fff; background: rgba(56, 189, 248, 0.12); }
+    .year-tick.active { color: #070d19; background: var(--gold); border-color: #fef08a; font-weight: 900; }
+    .year-tick.is-now::after { content: " 現況"; font-family: var(--sans); font-size: 0.66rem; }
+    .milestone-ticker { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(19, 33, 58, 0.78); border-left: 3px solid var(--gold); font-size: 0.84rem; color: var(--text-soft); line-height: 1.5; }
+    .milestone-ticker strong { color: #fef08a; }
+    .inspector { background: linear-gradient(180deg, rgba(14, 24, 43, 0.96) 0%, rgba(10, 18, 34, 0.98) 100%); border: 1px solid var(--border); border-radius: 18px; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); max-height: 760px; overflow-y: auto; }
+    .insp-header { border-bottom: 1px solid rgba(148, 163, 184, 0.16); padding-bottom: 12px; }
+    .insp-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+    .badge.op { background: var(--op-bg); color: var(--op-glow); border: 1px solid rgba(52, 211, 153, 0.4); }
+    .badge.con { background: var(--con-bg); color: var(--con-glow); border: 1px solid rgba(251, 191, 36, 0.42); }
+    .badge.plan { background: var(--plan-bg); color: var(--plan-glow); border: 1px solid rgba(125, 211, 252, 0.42); }
+    .badge.cat { background: rgba(167, 139, 250, 0.16); color: #d8b4fe; border: 1px solid rgba(167, 139, 250, 0.35); }
+    .badge.region { background: rgba(148, 163, 184, 0.14); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.28); }
+    .insp-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 900; color: #fff; line-height: 1.35; }
+    .insp-city { font-size: 0.84rem; color: var(--plan-glow); font-weight: 700; }
+    .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .spec-box { background: rgba(7, 13, 25, 0.58); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 11px; padding: 9px 11px; }
+    .spec-box.full { grid-column: 1 / -1; }
+    .spec-k { font-size: 0.72rem; color: var(--text-dim); font-weight: 700; margin-bottom: 2px; }
+    .spec-v { font-size: 0.88rem; color: #f8fafc; font-weight: 800; line-height: 1.4; }
+    .spec-v.mono { font-family: var(--mono); color: #bae6fd; }
+    .insp-highlight { background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 12px; padding: 11px 13px; font-size: 0.86rem; color: var(--text-soft); line-height: 1.6; }
+    .phase-list { display: flex; flex-direction: column; gap: 7px; }
+    .phase-title { font-size: 0.78rem; font-weight: 800; color: var(--text-dim); letter-spacing: 0.4px; }
+    .phase-item { background: rgba(7, 13, 25, 0.52); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .phase-left { display: flex; flex-direction: column; gap: 1px; }
+    .phase-name { font-size: 0.84rem; font-weight: 800; color: #fff; }
+    .phase-node { font-family: var(--mono); font-size: 0.75rem; color: var(--plan-glow); }
+    .phase-right { text-align: right; font-size: 0.75rem; font-weight: 700; }
+    .region-quick-list { display: flex; flex-direction: column; gap: 6px; }
+    .quick-fab-btn { appearance: none; width: 100%; text-align: left; background: rgba(19, 33, 58, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 10px; padding: 8px 11px; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; transition: all 0.15s ease; }
+    .quick-fab-btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); transform: translateX(2px); }
+    .quick-fab-btn.selected { border-color: var(--gold); background: rgba(250, 204, 21, 0.1); }
+    .section-box { background: rgba(14, 24, 43, 0.9); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; margin-bottom: 16px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35); }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .section-head h2 { margin: 0; font-size: 1.22rem; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .section-head p { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-dim); }
+    .corridor-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; position: relative; }
+    .corridor-card { appearance: none; text-align: left; font-family: var(--sans); background: linear-gradient(160deg, rgba(19, 33, 58, 0.92), rgba(10, 18, 34, 0.95)); border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 14px; padding: 12px 13px; color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: all 0.18s ease; position: relative; }
+    .corridor-card:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 10px 24px rgba(2, 132, 199, 0.25); }
+    .corridor-card.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 10px 26px rgba(250, 204, 21, 0.2); }
+    .corridor-num { display: inline-flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 0.72rem; color: var(--text-dim); }
+    .corridor-city { font-size: 0.78rem; color: var(--plan-glow); font-weight: 800; }
+    .corridor-name { font-size: 0.92rem; font-weight: 900; color: #fff; line-height: 1.3; }
+    .corridor-node { font-family: var(--mono); font-size: 0.74rem; color: #cbd5e1; }
+    .corridor-date { font-size: 0.74rem; color: var(--text-dim); margin-top: auto; padding-top: 4px; border-top: 1px dashed rgba(148, 163, 184, 0.2); }
+    .table-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search-input { background: rgba(7, 13, 25, 0.75); border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; color: #fff; font-family: var(--sans); font-size: 0.85rem; min-width: 210px; outline: none; }
+    .search-input:focus { border-color: var(--plan-glow); }
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.16); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead th { background: rgba(7, 13, 25, 0.88); color: var(--plan-glow); font-weight: 800; text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid rgba(148, 163, 184, 0.12); cursor: pointer; transition: background 0.15s ease; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+    tbody tr.selected { background: rgba(250, 204, 21, 0.1); }
+    tbody td { padding: 10px 12px; color: var(--text-soft); vertical-align: middle; }
+    td strong { color: #fff; }
+    td .mono-node { font-family: var(--mono); font-size: 0.8rem; color: #bae6fd; }
+    footer { text-align: center; color: var(--text-dim); font-size: 0.78rem; margin-top: 22px; line-height: 1.7; }
+    footer a { color: var(--plan-glow); text-decoration: none; }
+    @media (max-width: 980px) { .stage-grid { grid-template-columns: 1fr; } .inspector { max-height: none; } .corridor-track { grid-template-columns: repeat(2, minmax(0, 1fr)); } .map-hint { display: none; } }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .canvas-box { aspect-ratio: 4 / 3.6; min-height: 360px; } .map-hint { display: none; } .corridor-track { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top-nav">
+    <div class="brand-pill"><span class="live-dot"></span>護國群山戰情室 ｜ TSMC GLOBAL FAB COMMAND</div>
+    <div class="nav-links">
+      <a class="nav-btn" href="2026decemberfinance.html">📊 2026 年 12 月總經報告</a>
+      <a class="nav-btn" href="index.html">⚡ 財經 AI 快報</a>
+    </div>
+  </nav>
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <h1>台積電全球廠房與台灣西部台積廊帶擴廠地圖</h1>
+        <p class="hero-sub">以 <strong>台灣西部半導體黃金廊帶（龍潭 → 寶山 → 竹南 → 中科 → 嘉義 → 南科 → 高雄）</strong> 為核心，串聯美國、日本、德國與中國大陸據點；互動動畫即時呈現「實際運作・動工建設・規劃評估」與 2024–2030 完工量產歷程。</p>
+      </div>
+      <div class="hero-meta" id="metaCutoff">資料截點：2026 年 12 月｜2026 Q3 法說口徑</div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card k-op"><div class="kpi-label"><span class="dot op"></span>實際運作中廠區</div><div class="kpi-val" id="kpiOperating">—</div><div class="kpi-sub" id="kpiOpSub">含台灣西部與美日陸主力廠</div></div>
+      <div class="kpi-card k-con"><div class="kpi-label"><span class="dot con"></span>動工建設中廠區</div><div class="kpi-val" id="kpiConstruction">—</div><div class="kpi-sub" id="kpiConSub">吊車動畫即時標示施工進度</div></div>
+      <div class="kpi-card k-plan"><div class="kpi-label"><span class="dot plan"></span>規劃評估中廠區</div><div class="kpi-val" id="kpiPlanned">—</div><div class="kpi-sub" id="kpiPlanSub">藍圖光影呈現次世代擴建</div></div>
+      <div class="kpi-card k-node"><div class="kpi-label"><span class="dot pkg"></span><span id="kpiAdvLabel">2026 資本支出與節點</span></div><div class="kpi-val" id="kpiAdvNode">600–640 億美元</div><div class="kpi-sub" id="kpiAdvSub">2nm 營收 Q3 達 8%・7nm 以下占 79%</div></div>
+    </div>
+  </header>
+  <section class="control-bar">
+    <div class="btn-group" id="viewButtons">
+      <span class="group-label">視角</span>
+      <button type="button" class="pill-btn active" data-view="global">🌍 全球總覽</button>
+      <button type="button" class="pill-btn hero-tw" data-view="taiwan">🇹🇼 台灣西部台積廊帶（重點）</button>
+      <button type="button" class="pill-btn" data-view="usa">🇺🇸 美國</button>
+      <button type="button" class="pill-btn" data-view="japan">🇯🇵 日本</button>
+      <button type="button" class="pill-btn" data-view="germany">🇩🇪 德國</button>
+      <button type="button" class="pill-btn" data-view="china">🇨🇳 中國大陸</button>
+    </div>
+    <div class="btn-group" id="statusFilterButtons">
+      <span class="group-label">狀態</span>
+      <button type="button" class="pill-btn active" data-status="all">全部</button>
+      <button type="button" class="pill-btn st-op" data-status="operating"><span class="dot op"></span>運作中</button>
+      <button type="button" class="pill-btn st-con" data-status="construction"><span class="dot con"></span>動工中</button>
+      <button type="button" class="pill-btn st-plan" data-status="planned"><span class="dot plan"></span>規劃中</button>
+    </div>
+  </section>
+  <main class="stage-grid">
+    <div class="map-shell">
+      <div class="canvas-box">
+        <canvas id="fabCanvas"></canvas>
+        <div class="map-hud-top">
+          <div class="view-badge" id="viewBadge"><span id="viewBadgeIcon">🌍</span><span id="viewBadgeTitle">全球戰略總覽（德・中・台・日・美）</span><span class="sub-tag" id="viewBadgeSub">2026 現況</span></div>
+          <div class="hud-actions">
+            <button type="button" class="hud-btn" id="btnQuickTaiwan">🇹🇼 進入台灣西部廊帶 ↗</button>
+            <button type="button" class="hud-btn hidden" id="btnBackGlobal">← 返回全球總覽</button>
+          </div>
+        </div>
+        <div class="map-hud-bottom">
+          <div class="map-legend">
+            <span class="legend-item"><span class="dot op"></span>運作中（發光廠）</span>
+            <span class="legend-item"><span class="dot con"></span>動工中（吊車）</span>
+            <span class="legend-item"><span class="dot plan"></span>規劃中（藍圖）</span>
+            <span class="legend-item"><span class="dot pkg"></span>CoWoS 封裝</span>
+          </div>
+          <div class="map-hint" id="mapHint">點擊據點可放大特寫／看詳情</div>
+        </div>
+      </div>
+      <div class="timeline-bar">
+        <div class="timeline-top">
+          <div class="play-controls">
+            <button type="button" class="play-btn" id="btnPlayTimeline">▶ 播放 2024–2030 擴廠動畫</button>
+            <button type="button" class="reset-now-btn" id="btnResetNow">回到 2026 現況</button>
+          </div>
+          <div class="year-readout"><span class="year-num" id="yearNumDisplay">2026</span><span class="year-tag" id="yearTagDisplay">現況基準｜台灣西部廊帶爆發年</span></div>
+        </div>
+        <div class="slider-wrap">
+          <input type="range" id="yearSlider" min="2024" max="2030" step="0.1" value="2026">
+          <div class="year-ticks" id="yearTicks">
+            <button type="button" class="year-tick" data-year="2024">2024</button>
+            <button type="button" class="year-tick" data-year="2025">2025</button>
+            <button type="button" class="year-tick active is-now" data-year="2026">2026</button>
+            <button type="button" class="year-tick" data-year="2027">2027</button>
+            <button type="button" class="year-tick" data-year="2028">2028</button>
+            <button type="button" class="year-tick" data-year="2029">2029</button>
+            <button type="button" class="year-tick" data-year="2030">2030</button>
+          </div>
+        </div>
+        <div class="milestone-ticker" id="milestoneTicker"></div>
+      </div>
+    </div>
+    <aside class="inspector" id="inspectorPanel"></aside>
+  </main>
+  <section class="section-box">
+    <div class="section-head">
+      <div><h2>🇹🇼 台灣西部台積廊帶：由北到南一條龍（點任一廠區立即飛入特寫）</h2><p>從桃園龍潭、新竹寶山研發與 2nm 母廠，一路沿高鐵／國道軸線貫穿竹南、中科 1.4nm、嘉義 CoWoS、南科 3nm 至高雄楠梓 2nm 五期聚落。</p></div>
+      <div class="btn-group" id="catFilterButtons">
+        <button type="button" class="pill-btn active" data-cat="all">全類別</button>
+        <button type="button" class="pill-btn" data-cat="logic">⚡ 先進邏輯</button>
+        <button type="button" class="pill-btn" data-cat="packaging">🧊 CoWoS 封裝</button>
+      </div>
+    </div>
+    <div class="corridor-track" id="corridorTrack"></div>
+  </section>
+  <section class="section-box">
+    <div class="section-head">
+      <div><h2>📋 全球廠區擴建與預定完工時程總表（德・中・台・日・美）</h2><p>點擊任一列即可自動切換地圖視角並定位該廠房；下方狀態隨上方時間軸年份即時連動。</p></div>
+      <div class="table-tools"><input type="search" id="tableSearch" class="search-input" placeholder="搜尋廠區、城市或製程（如 2nm、CoWoS、熊本）"></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>區域</th><th>廠區名稱</th><th>類別</th><th>主力製程節點</th><th>狀態（依時間軸）</th><th>動工／啟用</th><th>預定完工／量產時間</th></tr></thead><tbody id="fabTableBody"></tbody></table></div>
+  </section>
+  <footer><div>資料來源：台積電公開法說會（含 2026 Q3）、公開科學園區建廠進度與專案財經紀錄｜<strong>護國群山戰情室</strong></div></footer>
+</div>
+<script src="tsmc_fabs_data.js"></script>
+<script>
+(() => {
+  "use strict";
+  const FABS = window.TSMC_FABS || [];
+  const REGIONS = window.TSMC_REGIONS || [];
+  const EVENTS = window.TSMC_TIMELINE_EVENTS || {};
+  const state = { view: "global", statusFilter: "all", catFilter: "all", searchQuery: "", simYear: 2026.0, isPlaying: false, selectedFabId: "tw-f20", hoveredId: null, viewBlend: 1, ripples: [], prevStatuses: {}, hitTargets: [] };
+  function getFabStatusAtYear(fab, year) { if (Math.abs(year - 2026) < 0.06) return fab.status2026; if (year >= fab.prodYear) return "operating"; if (year >= fab.buildYear) return "construction"; return "planned"; }
+  function statusMeta(st) { if (st === "operating") return { text: "實際運作中", short: "運作中", cls: "op", color: "#34d399" }; if (st === "construction") return { text: "動工建設中", short: "動工中", cls: "con", color: "#fbbf24" }; return { text: "規劃評估中", short: "規劃中", cls: "plan", color: "#38bdf8" }; }
+  function regionById(id) { return REGIONS.find(r => r.id === id) || REGIONS[0]; }
+  FABS.forEach(f => { state.prevStatuses[f.id] = getFabStatusAtYear(f, state.simYear); });
+  function projLon(lon) {
+    const L = lon < -20 ? lon + 360 : lon;
+    const pts = [[-15,0.04],[14,0.165],[60,0.29],[105,0.405],[118,0.465],[121,0.528],[131,0.618],[146,0.675],[235,0.775],[248,0.842],[285,0.955]];
+    if (L <= pts[0][0]) return pts[0][1];
+    for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; if (L <= x1) return y0 + ((L - x0) / (x1 - x0)) * (y1 - y0); }
+    return pts[pts.length - 1][1];
+  }
+  function projLat(lat) { const c = Math.max(-42, Math.min(72, lat)); return 0.75 - (c / 72) * 0.61; }
+  const WORLD_POLYS = [
+    [[-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[11,57],[19,55],[24,60],[30,60],[38,56],[40,46],[29,41],[24,38],[18,40],[15,38],[12,42],[7,44],[3,42],[-5,36]],
+    [[-6,50],[-5,55],[-2,58],[1,53],[1,51]],
+    [[5,60],[12,66],[20,70],[29,70],[28,62],[20,60],[15,56],[10,58]],
+    [[-16,15],[-10,32],[0,36],[11,37],[25,32],[33,31],[43,12],[50,11],[41,-4],[35,-24],[18,-34],[12,-15],[9,4],[-8,5],[-17,14]],
+    [[38,46],[42,56],[58,66],[90,71],[125,71],[158,66],[168,61],[145,54],[140,44],[131,42],[129,35],[126,38],[122,40],[120,35],[122,31],[120,25],[114,22],[108,21],[109,12],[103,2],[100,14],[95,17],[88,22],[80,8],[72,21],[66,25],[57,26],[48,30],[36,36],[30,41]],
+    [[130.0,31.2],[131.8,32.6],[131.2,34.0],[129.6,33.0]],
+    [[131.5,34.2],[135.5,34.5],[139.8,35.4],[141.5,38.2],[141.0,41.2],[139.8,40.0],[137.0,37.0],[133.2,35.6]],
+    [[140.2,41.6],[145.2,43.3],[144.0,45.2],[141.2,44.0]],
+    [[120.2,22.0],[121.4,22.4],[122.0,25.1],[121.3,25.3],[120.1,23.6]],
+    [[120,18],[123,14],[126,7],[122,7],[120,14]],
+    [[114,-22],[129,-12],[142,-11],[153,-26],[148,-38],[136,-35],[115,-34]],
+    [[-166,64],[-140,69],[-110,68],[-82,62],[-62,52],[-66,44],[-75,38],[-81,25],[-83,29],[-97,26],[-97,18],[-105,20],[-117,32],[-124,42],[-124,49],[-135,57],[-152,60]],
+    [[-80,9],[-62,10],[-49,0],[-35,-8],[-44,-22],[-58,-36],[-72,-36],[-80,-5]]
+  ];
+  const TAIWAN_POLY = [[0.575,0.082],[0.628,0.095],[0.662,0.128],[0.642,0.175],[0.635,0.232],[0.625,0.305],[0.608,0.388],[0.592,0.485],[0.572,0.585],[0.542,0.678],[0.506,0.768],[0.492,0.858],[0.478,0.932],[0.452,0.922],[0.436,0.855],[0.398,0.808],[0.358,0.772],[0.338,0.715],[0.324,0.655],[0.320,0.592],[0.332,0.532],[0.348,0.468],[0.376,0.405],[0.412,0.342],[0.448,0.285],[0.486,0.228],[0.525,0.162],[0.556,0.112]];
+  const TAIWAN_RIDGE = [[0.610,0.165],[0.585,0.265],[0.556,0.380],[0.532,0.500],[0.505,0.625],[0.478,0.745],[0.468,0.845]];
+  const canvas = document.getElementById("fabCanvas");
+  const ctx = canvas.getContext("2d");
+  let CW = 960, CH = 600, DPR = 1;
+  function resizeCanvas() { const r = canvas.parentElement.getBoundingClientRect(); DPR = Math.min(window.devicePixelRatio || 1, 2); CW = Math.max(320, Math.round(r.width)); CH = Math.max(320, Math.round(r.height)); canvas.width = Math.round(CW * DPR); canvas.height = Math.round(CH * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  resizeCanvas(); window.addEventListener("resize", resizeCanvas);
+  function drawIsoBox(cx, cy, w, d, h, topCol, leftCol, rightCol, strokeCol, alpha = 1) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    const xL = cx - w, yL = cy - d * 0.5, xR = cx + w, yR = cy - d * 0.5, xB = cx, yB = cy, xT = cx, yT = cy - d;
+    ctx.beginPath(); ctx.moveTo(xL,yL); ctx.lineTo(xB,yB); ctx.lineTo(xB,yB-h); ctx.lineTo(xL,yL-h); ctx.closePath(); ctx.fillStyle = leftCol; ctx.fill(); if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(xR,yR); ctx.lineTo(xB,yB); ctx.lineTo(xB,yB-h); ctx.lineTo(xR,yR-h); ctx.closePath(); ctx.fillStyle = rightCol; ctx.fill(); if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(xT,yT-h); ctx.lineTo(xR,yR-h); ctx.lineTo(xB,yB-h); ctx.lineTo(xL,yL-h); ctx.closePath(); ctx.fillStyle = topCol; ctx.fill(); if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 1.1; ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawAnimatedCrane(x, y, scale, t) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-28); ctx.stroke();
+    ctx.strokeStyle = "rgba(251,191,36,0.72)"; ctx.lineWidth = 1; for (let yy=-4; yy>-26; yy-=6) { ctx.beginPath(); ctx.moveTo(-2,yy); ctx.lineTo(2,yy-4); ctx.stroke(); }
+    const swing = Math.sin(t * 1.4 + x * 0.05) * 0.22;
+    const ax = Math.cos(swing) * 22, ay = -27 + Math.sin(swing) * 4, bx = -Math.cos(swing) * 9, by = -27 - Math.sin(swing) * 2;
+    ctx.strokeStyle = "rgba(254,240,138,0.65)"; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0,-33); ctx.lineTo(ax*0.85,ay); ctx.moveTo(0,-33); ctx.lineTo(bx,by); ctx.stroke();
+    ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.3; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(ax,ay); ctx.stroke();
+    ctx.fillStyle = "#d97706"; ctx.fillRect(bx-3, by-1, 5, 4);
+    const tf = 0.58 + Math.sin(t * 1.9 + y * 0.03) * 0.22, tx = ax * tf, ty = -27 + (ay + 27) * tf, cl = 10 + Math.sin(t * 2.3 + x) * 3.5;
+    ctx.strokeStyle = "rgba(241,245,249,0.82)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(tx,ty+cl); ctx.stroke();
+    ctx.fillStyle = "#38bdf8"; ctx.fillRect(tx-4, ty+cl, 8, 3);
+    const blink = 0.45 + 0.55 * Math.sin(t * 5.2); ctx.beginPath(); ctx.arc(0,-33,2.2,0,Math.PI*2); ctx.fillStyle = `rgba(249,115,22,${blink})`; ctx.fill();
+    ctx.restore();
+  }
+  function drawMiniFab(x, y, opts) {
+    const { status, category, scale = 1, selected = false, hovered = false, dimmed = false, isHybrid = false, t = 0 } = opts;
+    const alpha = dimmed ? 0.22 : 1; ctx.save(); ctx.globalAlpha = alpha;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + x * 0.04);
+    const ringCol = status === "operating" ? "52, 211, 153" : status === "construction" ? "251, 191, 36" : "56, 189, 248";
+    const ringR = (17 + pulse * 4 + (selected ? 5 : 0)) * scale;
+    ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.25, ringR * 0.58, 0, 0, Math.PI * 2); ctx.strokeStyle = `rgba(${ringCol}, ${selected ? 0.92 : 0.42 + pulse * 0.25})`; ctx.lineWidth = selected ? 2.2 : 1.3; if (status === "planned") ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    if (category === "packaging") { ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.48, ringR * 0.72, 0, 0, Math.PI * 2); ctx.strokeStyle = `rgba(167,139,250,${selected ? 0.85 : 0.45})`; ctx.lineWidth = 1.2; ctx.stroke(); }
+    if (selected || hovered) { ctx.beginPath(); ctx.ellipse(x, y, ringR * 1.65, ringR * 0.82, 0, 0, Math.PI * 2); ctx.strokeStyle = selected ? "rgba(250,204,21,0.9)" : "rgba(186,230,253,0.7)"; ctx.lineWidth = selected ? 2 : 1.2; ctx.stroke(); }
+    const w = (category === "packaging" ? 13 : 16) * scale, d = (category === "packaging" ? 11 : 13) * scale;
+    if (status === "operating") {
+      const h = (category === "packaging" ? 15 : 12) * scale;
+      drawIsoBox(x, y + 3 * scale, w, d, h, category === "packaging" ? "#3b2d6b" : "#153b47", category === "packaging" ? "#261c4a" : "#0e2835", category === "packaging" ? "#1c1438" : "#0a1e29", category === "packaging" ? "#a78bfa" : "#34d399", alpha);
+      ctx.fillStyle = category === "packaging" ? "rgba(196,181,253,0.85)" : "rgba(52,211,153,0.85)";
+      const rw = w * 0.48; ctx.beginPath(); ctx.ellipse(x, y + 3 * scale - d * 0.5 - h, rw, rw * 0.46, 0, 0, Math.PI * 2); ctx.fill();
+      if (category === "packaging") drawIsoBox(x, y + 1 * scale - h, w * 0.58, d * 0.58, 7 * scale, "#7c3aed", "#5b21b6", "#4c1d95", "#ddd6fe", alpha);
+      const moteY = ((t * 16 + x) % 18) * scale; ctx.fillStyle = `rgba(52,211,153,${1 - moteY / (18 * scale)})`; ctx.beginPath(); ctx.arc(x - 3 * scale, y - h - moteY, 1.5 * scale, 0, Math.PI * 2); ctx.arc(x + 4 * scale, y - h - ((moteY + 8 * scale) % (18 * scale)), 1.3 * scale, 0, Math.PI * 2); ctx.fill();
+      if (isHybrid && Math.abs(state.simYear - 2026) < 0.7) drawAnimatedCrane(x + w * 0.92, y - 1 * scale, scale * 0.68, t);
+    } else if (status === "construction") {
+      const h = 9.5 * scale;
+      drawIsoBox(x, y + 3 * scale, w, d, h, "rgba(180,83,9,0.75)", "rgba(120,53,15,0.85)", "rgba(92,38,10,0.9)", "#fbbf24", alpha);
+      ctx.strokeStyle = "rgba(253,224,71,0.65)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - w * 0.5, y + 3 * scale - d * 0.25 - h); ctx.lineTo(x + w * 0.5, y + 3 * scale - d * 0.75 - h); ctx.moveTo(x + w * 0.5, y + 3 * scale - d * 0.25 - h); ctx.lineTo(x - w * 0.5, y + 3 * scale - d * 0.75 - h); ctx.stroke();
+      drawAnimatedCrane(x + w * 0.55, y + 1 * scale - h * 0.35, scale * 0.95, t);
+    } else {
+      const h = 11 * scale;
+      drawIsoBox(x, y + 3 * scale, w, d, h, "rgba(56,189,248,0.14)", "rgba(14,165,233,0.12)", "rgba(2,132,199,0.18)", "rgba(125,211,252,0.88)", alpha);
+      const scan = ((t * 14 + y) % h); ctx.strokeStyle = "rgba(186,230,253,0.9)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - w * 0.88, y + 2 * scale - scan); ctx.lineTo(x + w * 0.88, y + 2 * scale - scan); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawTechBackdrop(t) {
+    ctx.save(); ctx.strokeStyle = "rgba(56,189,248,0.065)"; ctx.lineWidth = 1;
+    for (let x = 0; x < CW; x += 44) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,CH); ctx.stroke(); }
+    for (let y = 0; y < CH; y += 44) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(CW,y); ctx.stroke(); }
+    const scanX = ((t * 55) % (CW + 180)) - 90, grad = ctx.createLinearGradient(scanX - 60, 0, scanX + 10, 0);
+    grad.addColorStop(0, "rgba(56,189,248,0)"); grad.addColorStop(1, "rgba(56,189,248,0.05)"); ctx.fillStyle = grad; ctx.fillRect(scanX - 60, 0, 70, CH); ctx.restore();
+  }
+  function renderGlobalView(t) {
+    state.hitTargets = [];
+    ctx.save();
+    WORLD_POLYS.forEach((poly, idx) => {
+      ctx.beginPath(); poly.forEach(([lon, lat], i) => { const px = projLon(lon) * CW, py = projLat(lat) * CH; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }); ctx.closePath();
+      if (idx === 8) { ctx.fillStyle = "rgba(52,211,153,0.55)"; ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2; } else { ctx.fillStyle = "rgba(23,42,74,0.85)"; ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1; }
+      ctx.fill(); ctx.stroke();
+    });
+    ctx.restore();
+    const coords = { germany: { x: CW * 0.165, y: CH * 0.33 }, china: { x: CW * 0.455, y: CH * 0.47 }, taiwan: { x: CW * 0.532, y: CH * 0.56 }, japan: { x: CW * 0.622, y: CH * 0.47 }, usa: { x: CW * 0.842, y: CH * 0.46 } };
+    const twP = coords.taiwan;
+    ["germany","china","japan","usa"].forEach((rid, idx) => {
+      const dst = coords[rid], midX = (twP.x + dst.x) * 0.5, midY = Math.min(twP.y, dst.y) - (rid === "china" ? 34 : rid === "japan" ? 42 : 95);
+      ctx.save(); ctx.beginPath(); ctx.moveTo(twP.x, twP.y); ctx.quadraticCurveTo(midX, midY, dst.x, dst.y); ctx.strokeStyle = "rgba(56,189,248,0.34)"; ctx.lineWidth = 1.6; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+      for (let p = 0; p < 2; p++) { const u = (t * 0.26 + idx * 0.19 + p * 0.5) % 1, bx = (1-u)*(1-u)*twP.x + 2*(1-u)*u*midX + u*u*dst.x, by = (1-u)*(1-u)*twP.y + 2*(1-u)*u*midY + u*u*dst.y, glow = ctx.createRadialGradient(bx,by,0,bx,by,7); glow.addColorStop(0,"rgba(254,240,138,1)"); glow.addColorStop(0.5,"rgba(56,189,248,0.7)"); glow.addColorStop(1,"rgba(56,189,248,0)"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx,by,7,0,Math.PI*2); ctx.fill(); }
+      ctx.restore();
+    });
+    const isNarrow = CW < 620;
+    REGIONS.forEach(reg => {
+      const pos = coords[reg.id], regFabs = FABS.filter(f => f.region === reg.id);
+      let cOp = 0, cCon = 0, cPlan = 0; regFabs.forEach(f => { const st = getFabStatusAtYear(f, state.simYear); if (st === "operating") cOp++; else if (st === "construction") cCon++; else cPlan++; });
+      const matchesFilter = state.statusFilter === "all" || (state.statusFilter === "operating" && cOp > 0) || (state.statusFilter === "construction" && cCon > 0) || (state.statusFilter === "planned" && cPlan > 0);
+      const domStatus = cOp > 0 ? "operating" : cCon > 0 ? "construction" : "planned", isTW = reg.id === "taiwan", isHovered = state.hoveredId === `region:${reg.id}`;
+      if (isTW) { const twR = (38 + Math.sin(t * 2.6) * 6) * (isNarrow ? 0.75 : 1), rad = ctx.createRadialGradient(pos.x,pos.y,4,pos.x,pos.y,twR); rad.addColorStop(0,"rgba(250,204,21,0.34)"); rad.addColorStop(0.6,"rgba(52,211,153,0.14)"); rad.addColorStop(1,"rgba(52,211,153,0)"); ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(pos.x,pos.y,twR,0,Math.PI*2); ctx.fill(); }
+      const sc = (isTW ? 1.28 : 1.02) * (isNarrow ? 0.78 : 1);
+      drawMiniFab(pos.x, pos.y, { status: domStatus, category: isTW ? "logic" : (reg.id === "germany" || reg.id === "china" ? "specialty" : "logic"), scale: sc, selected: isTW, hovered: isHovered, dimmed: !matchesFilter, isHybrid: cOp > 0 && cCon > 0, t });
+      if (cOp > 0 && cCon > 0 && !isTW) drawAnimatedCrane(pos.x + 17 * sc, pos.y - 2 * sc, sc * 0.72, t);
+      const cardW = isNarrow ? 116 : (isTW ? 174 : 148), cardH = isNarrow ? 48 : (isTW ? 62 : 52);
+      let lx = pos.x - cardW / 2, ly = pos.y + 22 * sc;
+      if (reg.id === "china") { lx = pos.x - cardW * 0.72; ly = pos.y - cardH - 36; }
+      if (reg.id === "japan") { lx = pos.x - cardW * 0.42; ly = pos.y - cardH - 36; }
+      if (reg.id === "taiwan") { lx = pos.x - cardW / 2; ly = pos.y + 30 * sc; }
+      if (reg.id === "usa") { lx = Math.min(CW - cardW - 10, pos.x - cardW / 2); ly = pos.y + 28 * sc; }
+      if (reg.id === "germany") { lx = Math.max(10, pos.x - cardW / 2); ly = pos.y + 28 * sc; }
+      lx = Math.max(8, Math.min(CW - cardW - 8, lx)); ly = Math.max(58, Math.min(CH - cardH - 44, ly));
+      ctx.save(); ctx.globalAlpha = matchesFilter ? 1 : 0.3;
+      ctx.strokeStyle = isTW ? "rgba(250,204,21,0.75)" : "rgba(125,211,252,0.45)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(lx + cardW / 2, ly > pos.y ? ly : ly + cardH); ctx.stroke();
+      roundRect(ctx, lx, ly, cardW, cardH, 10); ctx.fillStyle = isHovered ? "rgba(23,45,82,0.96)" : (isTW ? "rgba(12,34,52,0.94)" : "rgba(10,19,36,0.9)"); ctx.fill(); ctx.strokeStyle = isHovered ? "#fde047" : (isTW ? "rgba(250,204,21,0.78)" : "rgba(56,189,248,0.38)"); ctx.lineWidth = isTW || isHovered ? 1.7 : 1; ctx.stroke();
+      ctx.fillStyle = isTW ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${isNarrow ? 11.5 : 13}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`${reg.flag} ${reg.shortName}`, lx + 9, ly + (isNarrow ? 17 : 20));
+      const parts = []; if (cOp) parts.push(`🟢${cOp}`); if (cCon) parts.push(`🟠${cCon}`); if (cPlan) parts.push(`🔵${cPlan}`);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = `700 ${isNarrow ? 10.5 : 11.5}px ui-monospace, monospace`; ctx.fillText(parts.join("  "), lx + 9, ly + (isNarrow ? 35 : 39));
+      if (isTW && !isNarrow) { ctx.fillStyle = "#34d399"; ctx.font = `800 10.5px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText("點擊進入西部廊帶特寫 ↗", lx + 9, ly + 54); }
+      ctx.restore();
+      state.hitTargets.push({ type: "region", id: reg.id, x: pos.x - 28, y: pos.y - 30, w: 56, h: 56 });
+      state.hitTargets.push({ type: "region", id: reg.id, x: lx, y: ly, w: cardW, h: cardH });
+    });
+  }
+  function renderTaiwanCorridorView(t) {
+    state.hitTargets = [];
+    const isNarrow = CW < 620, mapH = CH * 0.86, mapW = mapH * 0.72, ox = CW * 0.50 - mapW * 0.48, oy = CH * 0.08;
+    const toXY = (pt) => ({ x: ox + pt.x * mapW, y: oy + pt.y * mapH });
+    const seaGlow = ctx.createRadialGradient(CW * 0.48, CH * 0.52, 20, CW * 0.48, CH * 0.52, mapH * 0.58); seaGlow.addColorStop(0,"rgba(16,185,129,0.14)"); seaGlow.addColorStop(0.55,"rgba(56,189,248,0.07)"); seaGlow.addColorStop(1,"rgba(6,13,26,0)"); ctx.fillStyle = seaGlow; ctx.fillRect(0,0,CW,CH);
+    ctx.save(); ctx.beginPath(); TAIWAN_POLY.forEach(([px,py],i) => { const sx=ox+px*mapW, sy=oy+py*mapH; if (i===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy); }); ctx.closePath();
+    const twGrad = ctx.createLinearGradient(ox,oy,ox+mapW,oy+mapH); twGrad.addColorStop(0,"#122b45"); twGrad.addColorStop(0.5,"#153652"); twGrad.addColorStop(1,"#0f283e"); ctx.fillStyle = twGrad; ctx.shadowColor = "rgba(56,189,248,0.35)"; ctx.shadowBlur = 20; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(125,211,252,0.72)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); TAIWAN_RIDGE.forEach(([px,py],i)=>{ const sx=ox+px*mapW, sy=oy+py*mapH; if(i===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy); }); ctx.strokeStyle = "rgba(148,163,184,0.24)"; ctx.lineWidth = 1.6; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(148,163,184,0.22)"; ctx.font = `700 11px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText("台灣海峽", ox + mapW * 0.04, oy + mapH * 0.36); ctx.fillText("太平洋", ox + mapW * 0.72, oy + mapH * 0.60); ctx.restore();
+    const twFabs = FABS.filter(f => f.region === "taiwan").sort((a,b) => a.corridorOrder - b.corridorOrder), pts = twFabs.map(f => toXY(f.twPos));
+    ctx.save(); ctx.beginPath(); pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); }); ctx.strokeStyle = "rgba(250,204,21,0.24)"; ctx.lineWidth = 11; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(); ctx.strokeStyle = "rgba(56,189,248,0.85)"; ctx.lineWidth = 2.8; ctx.stroke();
+    for (let k = 0; k < 4; k++) { const pr = (t * 0.22 + k * 0.25) % 1, segTotal = pts.length - 1, sf = pr * segTotal, idx = Math.min(segTotal - 1, Math.floor(sf)), fr = sf - idx, px = pts[idx].x + (pts[idx+1].x - pts[idx].x) * fr, py = pts[idx].y + (pts[idx+1].y - pts[idx].y) * fr, g = ctx.createRadialGradient(px,py,0,px,py,9); g.addColorStop(0, k%2===0?"#fef08a":"#c4b5fd"); g.addColorStop(0.5, k%2===0?"rgba(52,211,153,0.7)":"rgba(167,139,250,0.6)"); g.addColorStop(1,"rgba(56,189,248,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px,py,9,0,Math.PI*2); ctx.fill(); }
+    ctx.restore();
+    const leftFabs = twFabs.filter(f => f.labelSide === "left"), rightFabs = twFabs.filter(f => f.labelSide === "right"), labelMap = {}, cardW = isNarrow ? Math.min(138, CW * 0.34) : Math.min(206, CW * 0.24), cardH = isNarrow ? 42 : 48, topPad = 62, botPad = 48, availH = CH - topPad - botPad;
+    function assignSlots(list, side) { const stepY = availH / Math.max(1, list.length); list.forEach((f, idx) => { labelMap[f.id] = { x: side === "left" ? 12 : CW - cardW - 12, y: topPad + idx * stepY + (stepY - cardH) * 0.5, w: cardW, h: cardH, side }; }); }
+    assignSlots(leftFabs, "left"); assignSlots(rightFabs, "right");
+    twFabs.forEach((fab, idx) => {
+      const p = pts[idx], st = getFabStatusAtYear(fab, state.simYear), stInfo = statusMeta(st), isSelected = state.selectedFabId === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = !((state.statusFilter === "all" || state.statusFilter === st) && (state.catFilter === "all" || state.catFilter === fab.category));
+      const box = labelMap[fab.id], anchorX = box.side === "left" ? box.x + box.w : box.x, anchorY = box.y + box.h * 0.5;
+      ctx.save(); ctx.globalAlpha = dimmed ? 0.18 : (isSelected || isHovered ? 0.95 : 0.55);
+      ctx.strokeStyle = isSelected ? "#fde047" : stInfo.color; ctx.lineWidth = isSelected ? 1.8 : 1.1; ctx.beginPath(); ctx.moveTo(p.x, p.y); const elbowX = box.side === "left" ? Math.max(anchorX + 12, p.x - 24) : Math.min(anchorX - 12, p.x + 24); ctx.lineTo(elbowX, anchorY); ctx.lineTo(anchorX, anchorY); ctx.stroke();
+      roundRect(ctx, box.x, box.y, box.w, box.h, 9); ctx.fillStyle = isSelected ? "rgba(25,48,84,0.96)" : (isHovered ? "rgba(20,38,68,0.94)" : "rgba(8,16,31,0.88)"); ctx.fill(); ctx.strokeStyle = isSelected ? "#fde047" : (isHovered ? "#7dd3fc" : "rgba(56,189,248,0.34)"); ctx.lineWidth = isSelected ? 1.8 : 1; ctx.stroke();
+      roundRect(ctx, box.x + 1, box.y + 4, 4, box.h - 8, 2); ctx.fillStyle = stInfo.color; ctx.fill();
+      ctx.fillStyle = isSelected ? "#fef08a" : "#f8fafc"; ctx.font = `800 ${isNarrow ? 10.5 : 12.2}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(fab.shortName, box.x + 11, box.y + (isNarrow ? 17 : 19));
+      ctx.fillStyle = stInfo.color; ctx.font = `700 ${isNarrow ? 9.5 : 10.5}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`${stInfo.short} · ${fab.category === "packaging" ? "🧊封裝" : "⚡邏輯"}`, box.x + 11, box.y + (isNarrow ? 33 : 37)); ctx.restore();
+      drawMiniFab(p.x, p.y, { status: st, category: fab.category, scale: isNarrow ? 0.72 : 0.92, selected: isSelected, hovered: isHovered, dimmed, isHybrid: fab.isHybridActive, t });
+      state.hitTargets.push({ type: "fab", id: fab.id, x: p.x - 22, y: p.y - 24, w: 44, h: 42 }); state.hitTargets.push({ type: "fab", id: fab.id, x: box.x, y: box.y, w: box.w, h: box.h });
+    });
+  }
+  function renderRegionDetailView(regionId, t) {
+    state.hitTargets = [];
+    const reg = regionById(regionId), fabs = FABS.filter(f => f.region === regionId), isNarrow = CW < 620;
+    ctx.save(); const cx = CW * 0.5, cy = CH * 0.54, rx = CW * 0.42, ry = CH * 0.34;
+    ctx.beginPath(); ctx.moveTo(cx,cy-ry); ctx.lineTo(cx+rx,cy); ctx.lineTo(cx,cy+ry); ctx.lineTo(cx-rx,cy); ctx.closePath();
+    const g = ctx.createRadialGradient(cx,cy,10,cx,cy,rx); g.addColorStop(0,"rgba(22,46,82,0.75)"); g.addColorStop(1,"rgba(10,20,38,0.45)"); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(56,189,248,0.36)"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.strokeStyle = "rgba(56,189,248,0.12)"; ctx.lineWidth = 1;
+    for (let i = 1; i < 6; i++) { const f = i / 6; ctx.beginPath(); ctx.moveTo(cx-rx*f,cy-ry*(1-f)); ctx.lineTo(cx+rx*(1-f),cy+ry*f); ctx.moveTo(cx+rx*f,cy-ry*(1-f)); ctx.lineTo(cx-rx*(1-f),cy+ry*f); ctx.stroke(); }
+    ctx.fillStyle = "rgba(148,163,184,0.16)"; ctx.font = `900 ${isNarrow ? 22 : 34}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = "center"; ctx.fillText(`${reg.flag} ${reg.shortName} 園區戰情視角`, cx, CH * 0.22); ctx.textAlign = "left"; ctx.restore();
+    if (fabs.length > 1) { ctx.save(); ctx.beginPath(); fabs.forEach((f,i)=>{ const px=CW*f.localPos.x, py=CH*f.localPos.y; if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }); ctx.strokeStyle = "rgba(56,189,248,0.4)"; ctx.lineWidth = 2; ctx.setLineDash([6,5]); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+    fabs.forEach(fab => {
+      const px = CW * fab.localPos.x, py = CH * fab.localPos.y, st = getFabStatusAtYear(fab, state.simYear), stInfo = statusMeta(st), isSelected = state.selectedFabId === fab.id, isHovered = state.hoveredId === `fab:${fab.id}`, dimmed = !(state.statusFilter === "all" || state.statusFilter === st), sc = isNarrow ? 1.15 : 1.55;
+      drawMiniFab(px, py, { status: st, category: fab.category, scale: sc, selected: isSelected, hovered: isHovered, dimmed, t });
+      const cardW = isNarrow ? 148 : 196, cardH = isNarrow ? 54 : 62, lx = Math.max(10, Math.min(CW - cardW - 10, px - cardW / 2)), ly = Math.min(CH - cardH - 44, py + 24 * sc);
+      ctx.save(); ctx.globalAlpha = dimmed ? 0.25 : 1; roundRect(ctx, lx, ly, cardW, cardH, 10); ctx.fillStyle = isSelected ? "rgba(25,48,84,0.96)" : "rgba(9,17,32,0.92)"; ctx.fill(); ctx.strokeStyle = isSelected ? "#fde047" : stInfo.color; ctx.lineWidth = isSelected ? 2 : 1.2; ctx.stroke();
+      ctx.fillStyle = isSelected ? "#fef08a" : "#fff"; ctx.font = `800 ${isNarrow ? 11.5 : 13}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(fab.shortName, lx + 10, ly + 20);
+      ctx.fillStyle = stInfo.color; ctx.font = `700 ${isNarrow ? 10 : 11}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillText(`● ${stInfo.text}`, lx + 10, ly + 37);
+      ctx.fillStyle = "#94a3b8"; ctx.font = `600 ${isNarrow ? 9.5 : 10.5}px ui-monospace, monospace`; const rawDate = fab.shortSchedule || fab.completionDate; const sd = rawDate.length > 22 ? rawDate.slice(0,22) + "…" : rawDate; ctx.fillText(sd, lx + 10, ly + 53); ctx.restore();
+      state.hitTargets.push({ type: "fab", id: fab.id, x: px - 36, y: py - 42, w: 72, h: 72 }); state.hitTargets.push({ type: "fab", id: fab.id, x: lx, y: ly, w: cardW, h: cardH });
+    });
+  }
+  function renderRipples(dt) { state.ripples = state.ripples.filter(r => r.age < 1.2); state.ripples.forEach(r => { r.age += dt; const p = r.age / 1.2; ctx.save(); ctx.beginPath(); ctx.arc(r.x,r.y,12+p*62,0,Math.PI*2); ctx.strokeStyle = `rgba(52,211,153,${1-p})`; ctx.lineWidth = 3*(1-p); ctx.stroke(); ctx.restore(); }); }
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  let lastFrame = performance.now();
+  function animate(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now; const t = now / 1000;
+    if (state.isPlaying) { state.simYear += dt * 0.62; if (state.simYear >= 2030.0) { state.simYear = 2030.0; togglePlay(false); } syncTimelineUI(); checkNewlyCompleted(); }
+    if (state.viewBlend < 1) state.viewBlend = Math.min(1, state.viewBlend + dt * 3.8);
+    ctx.clearRect(0, 0, CW, CH); drawTechBackdrop(t);
+    const ease = 1 - Math.pow(1 - state.viewBlend, 3); ctx.save();
+    if (ease < 1) { const s = 0.94 + 0.06 * ease; ctx.globalAlpha = ease; ctx.translate(CW*0.5,CH*0.5); ctx.scale(s,s); ctx.translate(-CW*0.5,-CH*0.5); }
+    if (state.view === "global") renderGlobalView(t); else if (state.view === "taiwan") renderTaiwanCorridorView(t); else renderRegionDetailView(state.view, t);
+    ctx.restore(); renderRipples(dt); requestAnimationFrame(animate);
+  }
+  function checkNewlyCompleted() {
+    FABS.forEach(fab => {
+      const curr = getFabStatusAtYear(fab, state.simYear), prev = state.prevStatuses[fab.id];
+      if (prev !== "operating" && curr === "operating") {
+        let rx = CW * 0.5, ry = CH * 0.5;
+        if (state.view === "taiwan" && fab.region === "taiwan") { const mapH = CH * 0.86, mapW = mapH * 0.72; rx = CW * 0.50 - mapW * 0.48 + fab.twPos.x * mapW; ry = CH * 0.08 + fab.twPos.y * mapH; }
+        else if (state.view === fab.region && fab.localPos) { rx = CW * fab.localPos.x; ry = CH * fab.localPos.y; }
+        else if (state.view === "global") { const mc = { germany: [0.165,0.33], china: [0.455,0.47], taiwan: [0.532,0.56], japan: [0.622,0.47], usa: [0.842,0.46] }; const c = mc[fab.region]; if (c) { rx = CW * c[0]; ry = CH * c[1]; } }
+        state.ripples.push({ x: rx, y: ry, age: 0 });
+      }
+      state.prevStatuses[fab.id] = curr;
+    });
+  }
+  function updateKPIs() {
+    let op = 0, con = 0, plan = 0; FABS.forEach(f => { const st = getFabStatusAtYear(f, state.simYear); if (st === "operating") op++; else if (st === "construction") con++; else plan++; });
+    document.getElementById("kpiOperating").textContent = `${op} 座`; document.getElementById("kpiConstruction").textContent = `${con} 座`; document.getElementById("kpiPlanned").textContent = `${plan} 座`;
+    const yr = Math.round(state.simYear), lblEl = document.getElementById("kpiAdvLabel");
+    if (yr <= 2024) { lblEl.textContent = "2024 關鍵製程進度"; document.getElementById("kpiAdvNode").textContent = "3nm（N3E 主力）"; document.getElementById("kpiAdvSub").textContent = "熊本一廠與亞利桑那 P1 啟動量產"; }
+    else if (yr === 2025) { lblEl.textContent = "2025 關鍵製程進度"; document.getElementById("kpiAdvNode").textContent = "2nm（寶山量產）"; document.getElementById("kpiAdvSub").textContent = "中科 F25 1.4nm 動工・2nm 世代啟航"; }
+    else if (yr === 2026) { lblEl.textContent = "2026 資本支出與節點"; document.getElementById("kpiAdvNode").textContent = "600–640 億美元"; document.getElementById("kpiAdvSub").textContent = "2nm 營收 Q3 達 8%・7nm 以下占 79%"; }
+    else if (yr === 2027) { lblEl.textContent = "2027 關鍵製程推演"; document.getElementById("kpiAdvNode").textContent = "2nm 倍增／美 3nm"; document.getElementById("kpiAdvSub").textContent = "高雄 F22 五期到位・德廠年底量產"; }
+    else if (yr === 2028) { lblEl.textContent = "2028 關鍵製程推演"; document.getElementById("kpiAdvNode").textContent = "1.4nm（A14 量產）"; document.getElementById("kpiAdvSub").textContent = "中科 F25 量產・日本熊本二廠投產"; }
+    else { lblEl.textContent = `${yr} 全球擴廠推演`; document.getElementById("kpiAdvNode").textContent = "A14 ＋ 全球四軸"; document.getElementById("kpiAdvSub").textContent = "美 2nm 量產爬坡・1nm 遠期布局"; }
+  }
+  function renderInspector() {
+    const panel = document.getElementById("inspectorPanel"), fab = FABS.find(f => f.id === state.selectedFabId) || FABS[0], reg = regionById(fab.region), st = getFabStatusAtYear(fab, state.simYear), stInfo = statusMeta(st), yr = Math.round(state.simYear), sameRegionFabs = FABS.filter(f => f.region === fab.region);
+    panel.innerHTML = `<div class="insp-header"><div class="insp-badges"><span class="badge region">${reg.flag} ${reg.shortName}</span><span class="badge ${stInfo.cls}">● ${yr} 年：${stInfo.text}</span><span class="badge cat">${fab.categoryLabel}</span></div><h3 class="insp-title">${fab.name}</h3><div class="insp-city">📍 ${fab.city}</div></div><div class="spec-grid"><div class="spec-box full"><div class="spec-k">主力製程節點 / 技術平台</div><div class="spec-v mono">${fab.nodes}</div></div><div class="spec-box"><div class="spec-k">動工／啟用時間</div><div class="spec-v">${fab.startDate}</div></div><div class="spec-box"><div class="spec-k">預定完工／量產時間</div><div class="spec-v" style="color:${stInfo.color}">${fab.completionDate}</div></div><div class="spec-box full"><div class="spec-k">產能與投資亮點</div><div class="spec-v">${fab.capacityNote}</div></div></div><div class="insp-highlight"><strong>戰略解讀：</strong>${fab.highlight}</div><div class="phase-list"><div class="phase-title">分期建置與量產進度（2026 現況基準）</div>${(fab.phases||[]).map(ph=>{const pm=statusMeta(ph.status);return `<div class="phase-item"><div class="phase-left"><span class="phase-name">${ph.label}</span><span class="phase-node">${ph.node}</span></div><div class="phase-right"><div style="color:${pm.color}">● ${pm.short}</div><div style="color:#94a3b8;font-size:0.72rem">${ph.target}</div></div></div>`;}).join("")}</div><div class="region-quick-list"><div class="phase-title">${reg.flag} 同區域其他廠區快速切換（${sameRegionFabs.length} 座）</div>${sameRegionFabs.map(item=>{const ist=statusMeta(getFabStatusAtYear(item,state.simYear));return `<button type="button" class="quick-fab-btn ${item.id===fab.id?"selected":""}" data-select-fab="${item.id}"><span><strong>${item.shortName}</strong> <span style="color:#94a3b8;font-size:0.76rem">${item.city.split("・")[1]||""}</span></span><span style="color:${ist.color};font-size:0.75rem;font-weight:800">● ${ist.short}</span></button>`;}).join("")}</div>`;
+    panel.querySelectorAll("[data-select-fab]").forEach(btn => btn.addEventListener("click", () => selectFab(btn.getAttribute("data-select-fab"), false)));
+  }
+  function renderCorridorCards() {
+    const track = document.getElementById("corridorTrack"), twFabs = FABS.filter(f => f.region === "taiwan").filter(f => state.catFilter === "all" || f.category === state.catFilter).sort((a,b) => a.corridorOrder - b.corridorOrder);
+    track.innerHTML = twFabs.map(f => { const sm = statusMeta(getFabStatusAtYear(f, state.simYear)); return `<button type="button" class="corridor-card ${f.id===state.selectedFabId?"selected":""}" data-corridor-fab="${f.id}"><div class="corridor-num"><span>NORTH → SOUTH #${String(f.corridorOrder).padStart(2,"0")}</span><span style="color:${sm.color};font-weight:800">● ${sm.short}</span></div><div class="corridor-city">${f.city}</div><div class="corridor-name">${f.shortName}</div><div class="corridor-node">${f.nodes}</div><div class="corridor-date">${f.completionDate}</div></button>`; }).join("");
+    track.querySelectorAll("[data-corridor-fab]").forEach(btn => btn.addEventListener("click", () => { setView("taiwan"); selectFab(btn.getAttribute("data-corridor-fab"), false); document.querySelector(".map-shell").scrollIntoView({ behavior: "smooth", block: "nearest" }); }));
+  }
+  function renderMasterTable() {
+    const tbody = document.getElementById("fabTableBody"), q = state.searchQuery.trim().toLowerCase();
+    const filtered = FABS.filter(f => { const st = getFabStatusAtYear(f, state.simYear); if (state.statusFilter !== "all" && st !== state.statusFilter) return false; if (q) { const reg = regionById(f.region); if (!`${reg.name} ${f.name} ${f.city} ${f.nodes} ${f.categoryLabel} ${f.completionDate}`.toLowerCase().includes(q)) return false; } return true; });
+    if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:20px;color:#94a3b8;">沒有符合的廠區</td></tr>`; return; }
+    tbody.innerHTML = filtered.map(f => { const reg = regionById(f.region), sm = statusMeta(getFabStatusAtYear(f, state.simYear)); return `<tr class="${f.id===state.selectedFabId?"selected":""}" data-row-fab="${f.id}"><td data-label="區域"><span>${reg.flag} ${reg.shortName}</span></td><td data-label="廠區名稱"><strong>${f.name}</strong><div style="font-size:0.75rem;color:#94a3b8">${f.city}</div></td><td data-label="類別"><span>${f.category==="packaging"?"🧊 先進封裝":f.category==="logic"?"⚡ 先進邏輯":"🚗 成熟／車用"}</span></td><td data-label="主力製程"><span class="mono-node">${f.nodes}</span></td><td data-label="狀態"><span class="badge ${sm.cls}">● ${sm.text}</span></td><td data-label="動工／啟用"><span>${f.startDate}</span></td><td data-label="預定完工／量產"><strong style="color:${sm.color}">${f.completionDate}</strong></td></tr>`; }).join("");
+    tbody.querySelectorAll("[data-row-fab]").forEach(row => row.addEventListener("click", () => { const id = row.getAttribute("data-row-fab"), fab = FABS.find(x => x.id === id); if (fab) { setView(fab.region); selectFab(id, false); document.querySelector(".map-shell").scrollIntoView({ behavior: "smooth", block: "nearest" }); } }));
+  }
+  function setView(nextView) {
+    if (state.view !== nextView) { state.view = nextView; state.viewBlend = 0; }
+    document.querySelectorAll("#viewButtons .pill-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === nextView));
+    const badgeIcon = document.getElementById("viewBadgeIcon"), badgeTitle = document.getElementById("viewBadgeTitle"), btnQuickTW = document.getElementById("btnQuickTaiwan"), btnBack = document.getElementById("btnBackGlobal"), hint = document.getElementById("mapHint");
+    if (nextView === "global") { badgeIcon.textContent = "🌍"; badgeTitle.textContent = "全球戰略總覽（德・中・台・日・美）"; btnQuickTW.classList.remove("hidden"); btnBack.classList.add("hidden"); hint.textContent = "點各國放大・點台灣進西部廊帶"; }
+    else { const reg = regionById(nextView); badgeIcon.textContent = reg.flag; badgeTitle.textContent = nextView === "taiwan" ? "台灣西部台積廊帶（龍潭 → 寶山 → 中科 → 嘉義 → 南科 → 高雄）" : `${reg.name} 擴廠特寫藍圖`; btnQuickTW.classList.toggle("hidden", nextView === "taiwan"); btnBack.classList.remove("hidden"); hint.textContent = "點擊立體廠房或標籤看規格"; const cur = FABS.find(f => f.id === state.selectedFabId); if (!cur || cur.region !== nextView) { const first = FABS.find(f => f.region === nextView && f.globalAnchor) || FABS.find(f => f.region === nextView); if (first) state.selectedFabId = first.id; } }
+    renderInspector(); renderCorridorCards(); renderMasterTable();
+  }
+  function selectFab(fabId, autoSwitchView = false) { const fab = FABS.find(f => f.id === fabId); if (!fab) return; state.selectedFabId = fab.id; if (autoSwitchView) setView(fab.region); renderInspector(); renderCorridorCards(); renderMasterTable(); }
+  function syncTimelineUI() {
+    document.getElementById("yearSlider").value = state.simYear.toFixed(1);
+    const yrInt = Math.min(2030, Math.max(2024, Math.round(state.simYear))), ev = EVENTS[yrInt] || EVENTS[2026];
+    document.getElementById("yearNumDisplay").textContent = yrInt; document.getElementById("yearTagDisplay").textContent = ev.tag; document.getElementById("viewBadgeSub").textContent = yrInt === 2026 ? "2026 現況" : `${yrInt} 推演`; document.getElementById("milestoneTicker").innerHTML = `<strong>${yrInt} 年里程碑：</strong>${ev.headline}`;
+    document.querySelectorAll("#yearTicks .year-tick").forEach(btn => btn.classList.toggle("active", Number(btn.getAttribute("data-year")) === yrInt));
+    updateKPIs(); renderInspector(); renderCorridorCards(); renderMasterTable();
+  }
+  function togglePlay(forceState) { const next = typeof forceState === "boolean" ? forceState : !state.isPlaying; state.isPlaying = next; const btn = document.getElementById("btnPlayTimeline"); if (next) { if (state.simYear >= 2029.9) state.simYear = 2024.0; btn.textContent = "⏸ 暫停播放"; btn.classList.add("playing"); } else { btn.textContent = "▶ 播放 2024–2030 擴廠動畫"; btn.classList.remove("playing"); } }
+  document.querySelectorAll("#viewButtons .pill-btn").forEach(btn => btn.addEventListener("click", () => setView(btn.getAttribute("data-view"))));
+  document.getElementById("btnQuickTaiwan").addEventListener("click", () => setView("taiwan"));
+  document.getElementById("btnBackGlobal").addEventListener("click", () => setView("global"));
+  document.querySelectorAll("#statusFilterButtons .pill-btn").forEach(btn => btn.addEventListener("click", () => { state.statusFilter = btn.getAttribute("data-status"); document.querySelectorAll("#statusFilterButtons .pill-btn").forEach(b => b.classList.toggle("active", b === btn)); renderMasterTable(); }));
+  document.querySelectorAll("#catFilterButtons .pill-btn").forEach(btn => btn.addEventListener("click", () => { state.catFilter = btn.getAttribute("data-cat"); document.querySelectorAll("#catFilterButtons .pill-btn").forEach(b => b.classList.toggle("active", b === btn)); renderCorridorCards(); }));
+  document.getElementById("btnPlayTimeline").addEventListener("click", () => togglePlay());
+  document.getElementById("btnResetNow").addEventListener("click", () => { togglePlay(false); state.simYear = 2026.0; FABS.forEach(f => { state.prevStatuses[f.id] = getFabStatusAtYear(f, 2026.0); }); syncTimelineUI(); });
+  document.getElementById("yearSlider").addEventListener("input", e => { togglePlay(false); state.simYear = parseFloat(e.target.value); checkNewlyCompleted(); syncTimelineUI(); });
+  document.querySelectorAll("#yearTicks .year-tick").forEach(btn => btn.addEventListener("click", () => { togglePlay(false); state.simYear = parseFloat(btn.getAttribute("data-year")); checkNewlyCompleted(); syncTimelineUI(); }));
+  document.getElementById("tableSearch").addEventListener("input", e => { state.searchQuery = e.target.value; renderMasterTable(); });
+  function getCanvasPos(ev) { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  function findHit(x, y) { for (let i = state.hitTargets.length - 1; i >= 0; i--) { const h = state.hitTargets[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h; } return null; }
+  canvas.addEventListener("mousemove", ev => { const p = getCanvasPos(ev), hit = findHit(p.x, p.y); state.hoveredId = hit ? `${hit.type}:${hit.id}` : null; canvas.style.cursor = hit ? "pointer" : "default"; });
+  canvas.addEventListener("mouseleave", () => { state.hoveredId = null; });
+  canvas.addEventListener("click", ev => { const p = getCanvasPos(ev), hit = findHit(p.x, p.y); if (!hit) return; if (hit.type === "region") setView(hit.id); else if (hit.type === "fab") selectFab(hit.id, false); });
+  syncTimelineUI(); setView("global"); requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
