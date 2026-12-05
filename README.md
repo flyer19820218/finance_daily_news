@@ -30,6 +30,10 @@ This platform is deliberately designed to foster long-term investment mindsets. 
 
 (TW) 資料產出與前端展示完全解耦。以 JSON 作為資料橋樑，透過 Cron-job 節點打破雲端休眠限制，達成 100% 免人工介入的全自動化運作。
 
+5. 🗺️ TSMC Global Fabs & Western Taiwan Corridor Interactive Map (台積電全球廠房與台灣西部廊帶互動地圖)
+- Live Page: https://flyer19820218.github.io/finance_daily_news/tsmc_fabs.html
+- Covers Western Taiwan TSMC Corridor (10 hubs from Longtan to Kaohsiung) plus USA, Japan, Germany, and China fabs with 2024–2030 expansion timeline animation.
+
 🏗️ System Architecture / 系統架構
 Data Aggregation: yfinance (Global/Taiwan equities) + HiStock (Institutional movements) + 24H News Crawlers.
 

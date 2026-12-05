@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 ROOT = Path("/Users/lvyanjun/Documents/ChatGPT/Physical-Boys")
-OUT_PREVIEW = Path("/Users/lvyanjun/.gemini/antigravity/brain/2e12aee3-be9e-47c5-a9cb-1c81d374624c/scratch/preview/tsmc_geodata.js")
+OUT_PATH = Path(__file__).resolve().parent.parent / "tsmc_geodata.js"
 
 A64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 IX = {c: i for i, c in enumerate(A64)}
@@ -101,11 +101,61 @@ for rs in ea_obj["rings"]:
     ]
     ea_rings_50m.append(pts)
 
-# Add Japanese & East China coastal islands (Amakusa, Goto, Iki, Awaji, Shodoshima, Yakushima, Chongming, Zhoushan)
+# Replace coarse 50m Kyushu (ea_rings_50m[14], 45 pts) with ~135-pt high-precision survey Kyushu coastline
+kyushu_10m = [
+    # Kitakyushu / Moji (Kanmon Strait) -> Suo-Nada -> Kunisaki Peninsula
+    [130.96, 33.96], [131.02, 33.90], [131.00, 33.82], [130.98, 33.76], [131.02, 33.68],
+    [131.12, 33.62], [131.22, 33.60], [131.34, 33.59], [131.46, 33.64], [131.56, 33.69],
+    [131.66, 33.70], [131.73, 33.64], [131.76, 33.55], [131.73, 33.46], [131.64, 33.40],
+    # Beppu Bay -> Oita -> Saganoseki Peninsula
+    [131.56, 33.36], [131.51, 33.32], [131.51, 33.27], [131.58, 33.25], [131.68, 33.26],
+    [131.78, 33.26], [131.88, 33.25], [131.91, 33.23], [131.84, 33.19], [131.82, 33.14],
+    # Usuki / Tsukumi / Saiki ria coast -> Nobeoka -> Hyuga -> Miyazaki
+    [131.88, 33.10], [131.95, 33.04], [132.02, 32.96], [131.96, 32.91], [131.92, 32.85],
+    [131.85, 32.78], [131.77, 32.70], [131.71, 32.60], [131.68, 32.48], [131.65, 32.38],
+    [131.62, 32.28], [131.56, 32.16], [131.52, 32.04], [131.48, 31.93], [131.46, 31.82],
+    # Nichinan Coast -> Toi Cape -> Shibushi Bay -> Osumi Peninsula -> Cape Sata
+    [131.44, 31.72], [131.40, 31.60], [131.37, 31.51], [131.35, 31.42], [131.34, 31.36],
+    [131.27, 31.42], [131.18, 31.46], [131.08, 31.45], [131.04, 31.36], [131.04, 31.24],
+    [130.98, 31.14], [130.86, 31.04], [130.75, 30.99], [130.66, 30.99],
+    # Kagoshima Bay (Kinko Bay) east shore -> Sakurajima/Aira -> Kagoshima -> Ibusuki -> Nagasakibana
+    [130.69, 31.08], [130.76, 31.20], [130.79, 31.34], [130.80, 31.46], [130.78, 31.56],
+    [130.72, 31.59], [130.76, 31.64], [130.79, 31.72], [130.72, 31.75], [130.64, 31.71],
+    [130.58, 31.63], [130.55, 31.54], [130.53, 31.44], [130.57, 31.34], [130.65, 31.24],
+    [130.67, 31.18], [130.58, 31.15],
+    # Satsuma Peninsula south/west -> Makurazaki -> Nomazaki -> Fukiagehama -> Akune -> Izumi
+    [130.44, 31.22], [130.30, 31.26], [130.18, 31.32], [130.11, 31.40], [130.16, 31.46],
+    [130.28, 31.45], [130.32, 31.54], [130.28, 31.66], [130.22, 31.78], [130.19, 31.90],
+    [130.18, 32.02], [130.22, 32.10], [130.30, 32.14],
+    # Yatsushiro Sea -> Minamata -> Yatsushiro -> Uto Peninsula -> Kumamoto -> Arao -> Ariake Sea head
+    [130.38, 32.19], [130.44, 32.27], [130.52, 32.36], [130.58, 32.48], [130.63, 32.58],
+    [130.58, 32.64], [130.46, 32.62], [130.44, 32.66], [130.54, 32.71], [130.60, 32.78],
+    [130.58, 32.86], [130.52, 32.93], [130.44, 33.01], [130.36, 33.12], [130.26, 33.18],
+    [130.15, 33.17], [130.11, 33.08], [130.16, 32.99], [130.18, 32.91],
+    # Shimabara Peninsula -> Tachibana Bay -> Nagasaki Peninsula -> Nishisonogi -> Omura Bay -> Sasebo
+    [130.26, 32.90], [130.36, 32.82], [130.37, 32.71], [130.26, 32.63], [130.15, 32.68],
+    [130.12, 32.78], [130.03, 32.80], [129.93, 32.74], [129.83, 32.63], [129.76, 32.56],
+    [129.79, 32.66], [129.84, 32.74], [129.78, 32.80], [129.66, 32.92], [129.66, 33.04],
+    [129.76, 33.05], [129.85, 32.96], [129.92, 32.88], [129.97, 32.94], [129.93, 33.04],
+    [129.84, 33.10], [129.73, 33.15],
+    # Kitamatsuura -> Imari Bay -> Karatsu Bay -> Itoshima -> Hakata Bay (Fukuoka) -> Kitakyushu
+    [129.64, 33.21], [129.60, 33.30], [129.68, 33.36], [129.80, 33.38], [129.86, 33.32],
+    [129.89, 33.38], [129.86, 33.48], [129.92, 33.54], [130.02, 33.48], [130.12, 33.52],
+    [130.18, 33.61], [130.28, 33.59], [130.38, 33.60], [130.34, 33.66], [130.43, 33.71],
+    [130.51, 33.80], [130.63, 33.89], [130.76, 33.93], [130.86, 33.93], [130.96, 33.96]
+]
+ea_rings_50m[14] = kyushu_10m
+
+# Add Japanese & East China coastal islands (Amakusa, Nagashima, Hirado, Goto, Iki, Tsushima, Tanegashima, Yakushima, Awaji, Shodoshima, Zhoushan)
 extra_ea_islands = [
-    # Amakusa Shimoshima & Kamishima (天草諸島 - right across Ariake Sea from Kumamoto!)
-    [[129.98, 32.18], [130.15, 32.20], [130.22, 32.42], [130.14, 32.53], [130.00, 32.48], [129.96, 32.32], [129.98, 32.18]],
-    [[130.25, 32.40], [130.44, 32.44], [130.46, 32.58], [130.32, 32.57], [130.25, 32.40]],
+    # Amakusa Shimoshima (天草下島)
+    [[129.99, 32.20], [130.08, 32.19], [130.17, 32.28], [130.22, 32.42], [130.19, 32.51], [130.08, 32.54], [130.01, 32.47], [129.97, 32.33], [129.99, 32.20]],
+    # Amakusa Kamishima (天草上島)
+    [[130.24, 32.39], [130.34, 32.39], [130.44, 32.47], [130.43, 32.56], [130.32, 32.56], [130.25, 32.49], [130.24, 32.39]],
+    # Nagashima (長島 - Kagoshima/Kumamoto border)
+    [[130.11, 32.12], [130.21, 32.13], [130.22, 32.22], [130.12, 32.21], [130.11, 32.12]],
+    # Hirado Island (平戶島)
+    [[129.40, 33.17], [129.52, 33.24], [129.56, 33.38], [129.48, 33.39], [129.41, 33.27], [129.40, 33.17]],
     # Goto Islands (五島列島: Fukue & Nakadori)
     [[128.60, 32.60], [128.86, 32.65], [128.89, 32.78], [128.68, 32.79], [128.60, 32.60]],
     [[128.95, 32.82], [129.15, 32.88], [129.20, 33.12], [129.05, 33.10], [128.95, 32.82]],
@@ -417,5 +467,5 @@ lines.append("  };")
 lines.append("})();")
 
 js_out = "\n".join(lines) + "\n"
-OUT_PREVIEW.write_text(js_out, encoding="utf-8")
-print(f"Wrote {OUT_PREVIEW}: {len(js_out):,} bytes, {len(lines)} lines")
+OUT_PATH.write_text(js_out, encoding="utf-8")
+print(f"Wrote {OUT_PATH}: {len(js_out):,} bytes, {len(lines)} lines")

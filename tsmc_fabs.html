@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#070d19">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="台積電全球廠房＆台灣西部台積廊帶｜互動動畫戰情地圖">
+  <meta property="og:description" content="以台灣西部半導體黃金廊帶（龍潭→寶山→竹南→中科→嘉義→南科→高雄）為核心，串聯美、日、德、中全球廠區與 2024–2030 擴廠量產推演。">
+  <meta property="og:url" content="https://flyer19820218.github.io/finance_daily_news/tsmc_fabs.html">
+  <meta property="og:image" content="https://raw.githubusercontent.com/flyer19820218/finance_daily_news/main/icon.png">
   <title>台積電全球廠房＆台灣西部台積廊帶｜互動動畫戰情地圖</title>
   <style>
     :root {
@@ -303,15 +308,15 @@
   const MAP_LABELS = {
     global: [[175, 12, "太平洋", 15], [-140, 18, "太平洋", 13], [78, -22, "印度洋", 14], [100, 60, "歐亞大陸", 13], [20, 5, "非洲", 12], [-100, 55, "北美洲", 12], [135, -25, "澳洲", 11]],
     taiwan: [[119.6, 24.35, "台灣海峽", 12], [121.8, 22.4, "太平洋", 12], [120.25, 21.95, "巴士海峽", 10.5], [119.58, 23.38, "澎湖", 10], [121.08, 23.55, "中央山脈", 10], [119.2, 25.6, "福建", 11]],
-    usa: [[-121, 28.5, "太平洋", 13], [-104, 27.5, "墨西哥", 12], [-98, 51, "加拿大", 12], [-111.6, 35.5, "亞利桑那州", 11], [-120.4, 47.6, "華盛頓州", 11], [-71, 33, "大西洋", 13], [-90, 25.8, "墨西哥灣", 11]],
-    japan: [[131.4, 32.25, "九州", 14], [129.35, 31.6, "東海", 12], [131.85, 31.15, "太平洋", 12], [130.28, 33.02, "有明海", 9.5], [131.1, 32.98, "▲ 阿蘇山", 9.5], [133.1, 33.75, "四國", 12], [129.4, 33.95, "對馬海峽", 10]],
+    usa: [[-121, 28.5, "太平洋", 13], [-104, 27.5, "墨西哥", 12], [-98, 51, "加拿大", 12], [-111.35, 36.2, "亞利桑那州", 11], [-120.4, 47.6, "華盛頓州", 11], [-71, 33, "大西洋", 13], [-90, 25.8, "墨西哥灣", 11]],
+    japan: [[131.32, 32.35, "九州", 14], [129.35, 31.6, "東海", 12], [131.85, 31.15, "太平洋", 12], [130.34, 32.98, "有明海", 9.5], [131.12, 32.88, "▲ 阿蘇山", 9.5], [133.1, 33.75, "四國", 12], [129.35, 33.78, "對馬海峽", 10]],
     germany: [[10.0, 50.9, "德國", 15], [13.1, 50.7, "薩克森邦", 10.5], [6.9, 54.45, "北海", 12], [12.7, 54.95, "波羅的海", 11], [16.4, 52.3, "波蘭", 12], [14.6, 49.85, "捷克", 12], [6.4, 48.5, "法國", 12], [13.6, 47.55, "奧地利", 11], [5.7, 52.3, "荷蘭", 10]],
     china: [[119.4, 33.35, "江蘇", 12], [119.9, 29.3, "浙江", 12], [117.0, 32.4, "安徽", 12], [122.4, 28.7, "東海", 13], [122.6, 34.2, "黃海", 13], [116.6, 30.25, "長江", 10], [120.25, 31.2, "太湖", 9.5], [118.1, 27.1, "福建", 11], [116.1, 28.2, "江西", 11]]
   };
   const MAP_CITIES = {
     taiwan: [[121.52, 25.04, "台北"], [120.68, 24.15, "台中"]],
     usa: [[-77.04, 38.9, "華盛頓特區"], [-87.63, 41.88, "芝加哥"], [-118.24, 34.05, "洛杉磯"]],
-    japan: [[130.40, 33.59, "福岡"], [130.56, 31.6, "鹿兒島"]],
+    japan: [[130.40, 33.59, "福岡"], [129.87, 32.75, "長崎"], [131.61, 33.24, "大分"], [131.42, 31.91, "宮崎"], [130.56, 31.6, "鹿兒島"]],
     germany: [[13.40, 52.52, "柏林"], [11.58, 48.14, "慕尼黑"], [8.68, 50.11, "法蘭克福"]],
     china: [[121.47, 31.23, "上海市區"], [120.15, 30.27, "杭州"]],
     global: []
@@ -384,9 +389,10 @@
   function graticuleStep(L) { const steps = [0.25, 0.5, 1, 2, 5, 10, 15, 30]; return steps.find(s => s * L.proj.k >= (L.narrow ? 54 : 70)) || 30; }
   function drawGraticuleLabels(g, L) {
     const P = L.proj, step = graticuleStep(L), lonA = P.lonAt(0), lonB = P.lonAt(CW), latA = P.latAt(CH), latB = P.latAt(0);
-    g.save(); g.font = `600 ${L.narrow ? 8.5 : 9.5}px ui-monospace, monospace`; g.fillStyle = "rgba(125,211,252,0.55)";
-    for (let lon = Math.ceil(lonA / step) * step; lon <= lonB; lon += step) { const x = P.cx + (lon - P.lon0) * P.c * P.k; if (x > 4 && x < CW - 30) g.fillText(fmtLon(lon), x + 3, L.top - 3); }
-    for (let lat = Math.ceil(latA / step) * step; lat <= latB; lat += step) { if (lat < -85 || lat > 85) continue; const y = P.y(lat); if (y > L.top + 8 && y < CH - L.bot - 4) g.fillText(fmtLat(lat), L.mapRect.x + 3, y - 3); }
+    const xMin = L.mapRect.x + 2, xMax = L.mapRect.x + L.mapRect.w - 30;
+    g.save(); g.font = `600 ${L.narrow ? 8.5 : 9.5}px ui-monospace, monospace`; g.fillStyle = "rgba(125,211,252,0.58)";
+    for (let lon = Math.ceil(lonA / step) * step; lon <= lonB; lon += step) { const x = P.cx + (lon - P.lon0) * P.c * P.k; if (x >= xMin && x <= xMax) g.fillText(fmtLon(lon), x + 3, L.top + 10); }
+    for (let lat = Math.ceil(latA / step) * step; lat <= latB; lat += step) { if (lat < -85 || lat > 85) continue; const y = P.y(lat); if (y > L.top + 22 && y < CH - L.bot - 6) g.fillText(fmtLat(lat), L.mapRect.x + 3, y - 3); }
     g.restore();
   }
   function drawGraticule(g, L) {
@@ -564,7 +570,7 @@
     ctx.restore();
   }
   // 太近的定位點自動「蜘蛛展開」，並以細線拉回真實座標
-  function spreadPoints(items, minD) {
+  function spreadPoints(items, minD, orderedSide) {
     const used = new Set();
     items.forEach((a, i) => {
       if (used.has(i)) return;
@@ -572,6 +578,19 @@
       for (let q = 0; q < cluster.length; q++) items.forEach((b, j) => { if (!used.has(j) && Math.hypot(items[cluster[q]].tx - b.tx, items[cluster[q]].ty - b.ty) < minD) { used.add(j); cluster.push(j); } });
       if (cluster.length === 1) return;
       const n = cluster.length, cx = cluster.reduce((s, j) => s + items[j].tx, 0) / n, cy = cluster.reduce((s, j) => s + items[j].ty, 0) / n;
+      if (orderedSide === "left") {
+        // 依資料順序由上到下展開在弧線左側，避免卡片順序跳動與引線交叉
+        const r = Math.max(minD * 0.85, (n - 1) * minD * 0.36);
+        const span = Math.min(Math.PI * 0.78, (n - 1) * 0.56);
+        cluster.forEach((j, k) => {
+          const frac = n === 1 ? 0 : k / (n - 1) - 0.5;
+          const ang = Math.PI - frac * span;
+          items[j].x = cx + Math.cos(ang) * r;
+          items[j].y = cy + Math.sin(ang) * r;
+          items[j].spread = true;
+        });
+        return;
+      }
       const r = n === 2 ? minD * 0.6 : minD / (2 * Math.sin(Math.PI / n));
       const angOf = j => { const dx = items[j].tx - cx, dy = items[j].ty - cy; return Math.hypot(dx, dy) < 0.01 ? 0 : Math.atan2(dy, dx); };
       cluster.sort((p, q) => angOf(p) - angOf(q));
@@ -634,10 +653,16 @@
     });
     FABS.forEach(f => { if (!f.geo) return; const p = P.pt(f.geo), st = getFabStatusAtYear(f, state.simYear); ctx.beginPath(); ctx.arc(p.x, p.y, isNarrow ? 1.6 : 2.2, 0, PI2); ctx.fillStyle = `rgba(${statusRGB(st)},${state.statusFilter === "all" || state.statusFilter === st ? 0.95 : 0.2})`; ctx.fill(); });
     const cardW = isNarrow ? 106 : 170, cardH = isNarrow ? 40 : 60, sc = isNarrow ? 0.7 : 1;
-    const OFFS = { germany: [18, 26], china: [-cardW - 24, -cardH - 26], japan: [26, -cardH - 30], taiwan: [24, 30], usa: [-cardW - 26, 26] };
-    const boxes = REGIONS.map(reg => { const h = hubs[reg.id], o = OFFS[reg.id] || [20, 20]; return { reg, x: Math.max(8, Math.min(CW - cardW - 8, h.x + o[0] * sc)), y: Math.max(L.top, Math.min(CH - cardH - L.bot, h.y + o[1] * sc)), w: cardW, h: cardH }; });
-    for (let it = 0; it < 6; it++) for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], b = boxes[j]; if (a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4) { const push = (a.y <= b.y ? 1 : -1) * ((a.y <= b.y ? a.y + a.h - b.y : b.y + b.h - a.y) + 6); let ny = b.y + push; if (ny + b.h > CH - L.bot || ny < L.top) ny = b.y - push * 1.0; b.y = Math.max(L.top, Math.min(CH - cardH - L.bot, ny)); }
+    const OFFS = { germany: [-cardW * 0.42, 42], china: [-cardW - 14, -cardH - 28], japan: [28, -cardH - 30], taiwan: [24, 30], usa: [-cardW - 26, 26] };
+    const boxes = REGIONS.map(reg => { const h = hubs[reg.id], o = OFFS[reg.id] || [20, 20]; return { reg, x: Math.max(8, Math.min(CW - cardW - 8, h.x + o[0] * sc)), y: Math.max(L.top + 14, Math.min(CH - cardH - L.bot, h.y + o[1] * sc)), w: cardW, h: cardH }; });
+    for (let it = 0; it < 8; it++) for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j], pad = 8;
+      if (a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad) {
+        const push = (a.y <= b.y ? 1 : -1) * ((a.y <= b.y ? a.y + a.h - b.y : b.y + b.h - a.y) + pad);
+        let ny = b.y + push;
+        if (ny + b.h > CH - L.bot || ny < L.top + 14) ny = b.y - push;
+        b.y = Math.max(L.top + 14, Math.min(CH - cardH - L.bot, ny));
+      }
     }
     boxes.forEach(box => {
       const reg = box.reg, pos = hubs[reg.id], regFabs = FABS.filter(f => f.region === reg.id);
@@ -662,7 +687,7 @@
   function layoutRegionFabs(L, fabs) {
     const P = L.proj;
     const items = fabs.map(f => { const p = P.pt(f.geo); return { fab: f, tx: p.x, ty: p.y, x: p.x, y: p.y }; });
-    spreadPoints(items, L.narrow ? 12 : 14);
+    spreadPoints(items, L.narrow ? 12 : 14, L.cfg.cards);
     return items;
   }
   function renderRegionMap(regionId, t) {
